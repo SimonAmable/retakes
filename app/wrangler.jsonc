@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "retakes",
+  "name": "my-retakes",
   "main": "src/index.ts",
   "compatibility_date": "2025-10-01",
   "observability": { "enabled": true },
@@ -27,10 +27,11 @@
   // Optional vars: ALLOWED_EMAILS (comma list, or "*"), OPERATOR_NAME, CONTACT_EMAIL, LEGAL_JURISDICTION.
 
   "env": {
-    // ── The public service at retakes.video: `npm run deploy:hosted` ──
+    // ── The public service: `npm run deploy:hosted` ──
     "hosted": {
+      "name": "retakes",
       "d1_databases": [
-        { "binding": "DB", "database_name": "retakes-hosted", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "retakes-hosted", "database_id": "a8f337a9-33f2-4a8d-9419-44c41e823fd3", "migrations_dir": "migrations" }
       ],
       "r2_buckets": [
         { "binding": "BUCKET", "bucket_name": "retakes-hosted-media" }

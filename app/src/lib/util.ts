@@ -20,6 +20,11 @@ export async function sha256Hex(input: string | ArrayBuffer) {
 
 export const toHex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
+// The public service. The CLI defaults to it (packages/cli/src/brand.js), so prompts shown
+// there can leave out --remote; every other server includes it.
+export const DEFAULT_REMOTE = "https://retakes.simonamable.workers.dev";
+export const remoteFlag = (origin: string) => (origin === DEFAULT_REMOTE ? "" : ` --remote ${origin}`);
+
 export const HASH_RE = /^[a-f0-9]{64}$/;
 export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i;
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9])?$/i;

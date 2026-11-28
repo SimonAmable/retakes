@@ -7,6 +7,6 @@ export const BRAND = {
   configHome: "retakes",
   tokenEnv: "RETAKES_TOKEN",
   remoteEnv: "RETAKES_REMOTE",
-  defaultRemote: "https://retakes.video",
+  defaultRemote: "https://retakes.simonamable.workers.dev",
   skillName: "retakes",
 };

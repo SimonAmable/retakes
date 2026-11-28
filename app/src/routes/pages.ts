@@ -10,7 +10,7 @@ import { AGENTS, agentMark, agentRow } from "../views/agents";
 import { docShell, steps, type DocSection } from "../views/docshell";
 import { operator, privacyPage, termsPage } from "../views/legal";
 import { ownerExists, signInMethods } from "./auth";
-import { HttpError, ago, fmtTime, humanBytes, notFound, now, RESERVED } from "../lib/util";
+import { HttpError, remoteFlag, ago, fmtTime, humanBytes, notFound, now, RESERVED } from "../lib/util";
 
 export const pages = new Hono<AppEnv>();
 
@@ -200,7 +200,7 @@ pages.post("/billing/checkout", (c) => {
 pages.get("/docs", (c) => {
   const origin = new URL(c.req.url).origin;
   const brand = c.env.BRAND_NAME;
-  const remoteFlag = origin.includes("retakes.video") ? "" : ` --remote ${origin}`;
+  const remoteFlagStr = remoteFlag(origin);
   const how: Record<string, string> = { "claude-code": "Skill", codex: "Skill" };
   const sections: DocSection[] = [
     {
@@ -214,7 +214,7 @@ pages.get("/docs", (c) => {
 <p class="dsub">Or by hand:</p>
 ${steps([
   ["Install the CLI", codeBlock("npm i -g retakes-cli")],
-  ["Sign in", codeBlock(`retake login${remoteFlag}`)],
+  ["Sign in", codeBlock(`retake login${remoteFlagStr}`)],
   ["Version a video folder", html`${codeBlock("retake init")}${codeBlock('retake save -m "first cut" --prompt "45s launch ad, green shader look"')}${codeBlock("retake push")}`],
 ])}
 <p><code>save</code> snapshots every source file (content-addressed, so unchanged files cost nothing) and attaches the newest render from your engine's output folder. <code>push</code> uploads only what the server doesn't have yet, with a 540p preview and a poster made locally by ffmpeg.</p>`,
@@ -366,7 +366,10 @@ pages.get("/login", async (c) => {
         ? html`<form class="devlogin" method="post" action="/auth/dev"><input type="hidden" name="next" value="${next}">
             <label>Dev login (local only)<input name="handle" placeholder="handle" required pattern="[A-Za-z0-9\\-]+"></label><button class="btn ghost">Log in</button></form>`
         : ""}
-      ${none
+      ${none && !isSelfHosted(c.env)
+        ? html`<div class="notice"><b>Sign-in opens shortly.</b><p>Accounts aren't open yet. Check back soon.</p></div>`
+        : ""}
+      ${none && isSelfHosted(c.env)
         ? html`<div class="notice"><b>No sign-in is set up on this server yet.</b>
             <p>Add an <code>OWNER_PASSWORD</code> secret in the Cloudflare dashboard (Workers &amp; Pages → your Worker → Settings → Variables and secrets), then reload this page. <a href="/docs#self-host">Self-hosting guide</a></p></div>`
         : ""}
@@ -524,7 +527,7 @@ async function versionPage(c: Context<AppEnv>, p: ProjectRow, versions: VersionR
     .all<{ version_id: string; n: number }>();
   const openBy = Object.fromEntries(openCounts.results.map((r) => [r.version_id, r.n]));
   const origin = new URL(c.req.url).origin;
-  const remoteFlag = origin.includes("retakes.video") ? "" : ` --remote ${origin}`;
+  const remoteFlagStr = remoteFlag(origin);
   const latest = versions[0]?.number ?? null;
   const crumbs = [{ label: `@${p.handle}`, href: `/${p.handle}` }, { label: p.slug, href: base }];
   const ownerRow = await c.env.DB.prepare("SELECT name, avatar_url FROM users WHERE id = ?").bind(p.owner_id).first<{ name: string | null; avatar_url: string | null }>();
@@ -565,7 +568,7 @@ async function versionPage(c: Context<AppEnv>, p: ProjectRow, versions: VersionR
   const changes = parent ? diffManifests(await readManifest(c.env, parent), files) : null;
   const comments = await commentsFor(c.env, v.id);
   const target = `${p.handle}/${p.slug}@${v.number}`;
-  const agentPrompt = `Remix ${origin}${base}/v/${v.number} for my product: run \`retake remix ${target} my-video${remoteFlag}\`, read REMIX.md, then build it in that style and save each render with retake.`;
+  const agentPrompt = `Remix ${origin}${base}/v/${v.number} for my product: run \`retake remix ${target} my-video${remoteFlagStr}\`, read REMIX.md, then build it in that style and save each render with retake.`;
 
   const data = {
     project: { id: p.id, handle: p.handle, slug: p.slug },
@@ -640,7 +643,7 @@ ${side}
   <div class="tabp on" id="t-comments"><ul class="comments" id="comments"></ul><p class="muted empty-note" id="noComments">No comments on this version yet. Press <b>Comment</b>, click the spot in the frame, and say what should change.</p></div>
   <div class="tabp" id="t-changes">${changes ? html`<p class="muted">Compared with version ${parent!.number}.</p><ul class="changes" id="changes"></ul><div class="diff" id="diff"></div>` : html`<p class="muted">First version.</p>`}</div>
   <div class="tabp" id="t-files"><ul class="files" id="files"></ul><div class="viewer" id="viewer"></div></div>
-  <div class="cli-hint"><span class="muted">${icon("terminal", 14)} From your terminal</span>${codeBlock(`retake fork ${target}${remoteFlag}`)}</div>
+  <div class="cli-hint"><span class="muted">${icon("terminal", 14)} From your terminal</span>${codeBlock(`retake fork ${target}${remoteFlagStr}`)}</div>
 </div>
 </div>
 <div class="modal" id="remix-modal" hidden>
@@ -651,7 +654,7 @@ ${side}
     <p class="muted">Hand your agent this:</p>
     ${codeBlock(agentPrompt)}
     <p class="muted">Or run it yourself:</p>
-    ${codeBlock(`retake remix ${target} my-video${remoteFlag}`)}
+    ${codeBlock(`retake remix ${target} my-video${remoteFlagStr}`)}
   </div>
 </div>
 ${jsonScript("page-data", data)}`,

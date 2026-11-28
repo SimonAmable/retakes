@@ -1,7 +1,7 @@
 import type { Bindings, ProjectRow, User, VersionRow } from "../types";
 import { html, raw, type Raw } from "../lib/html";
 import { isSelfHosted } from "../lib/plans";
-import { ago } from "../lib/util";
+import { ago, DEFAULT_REMOTE, remoteFlag } from "../lib/util";
 import { agentRow, agentStack } from "./agents";
 
 // A live shader canvas (see public/static/shaders.js). The CSS background is the no-WebGL fallback.
@@ -57,14 +57,14 @@ export function icon(name: string, size = 16) {
 // The prompt a person pastes into their agent to get started. Kept in one place so the
 // home page, the modal and the docs all say the same thing.
 export function installPrompt(origin: string, brand = "Retakes") {
-  const remote = origin.includes("retakes.video") ? "" : ` --remote ${origin}`;
+  const remote = remoteFlag(origin);
   return `Install the ${brand} CLI with \`npm i -g retakes-cli\` (it needs Node 20+ and ffmpeg; if either is missing, tell me the one command to install it). Then run \`retake skill install\` so you know how to use it, and \`retake login${remote}\`: I'll approve the code in my browser. After that, ask me what video to make. Save every render with \`retake save\`, push it with \`retake push\` (projects stay private until I ask to share them), and give me the link.`;
 }
 
 export function layout(o: PageOpts) {
   const brand = o.env.BRAND_NAME || "Retakes";
   const title = o.title ? `${o.title} · ${brand}` : `${brand}: version control for agent-made video`;
-  const prompt = installPrompt(o.origin ?? "https://retakes.video", brand);
+  const prompt = installPrompt(o.origin ?? DEFAULT_REMOTE, brand);
   return html`<!doctype html>
 <html lang="en">
 <head>
