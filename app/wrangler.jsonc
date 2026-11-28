@@ -1,0 +1,25 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "retakes",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-01",
+  "observability": { "enabled": true },
+  // The web UI's CSS/JS. Everything else is handled by the Worker.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // "Deploy to Cloudflare" creates these for you; for a manual deploy run
+  // `wrangler d1 create retakes` and `wrangler r2 bucket create retakes-media`, then paste the id.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "retakes", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "retakes-media" }
+  ],
+  "vars": {
+    "BRAND_NAME": "Retakes",
+    // "1" = self-hosted: every account gets the unlimited plan and billing is hidden.
+    "SELF_HOSTED": "0",
+    // "1" = a "log in as any handle" form for local development. Never enable in production.
+    "DEV_LOGIN": "0"
+  }
+  // Secrets (wrangler secret put): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+}

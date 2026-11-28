@@ -1,0 +1,20 @@
+{
+  "name": "retakes",
+  "private": true,
+  "description": "Version control for agent-made video: every render, the prompt behind it, compare, frame comments your agent can fix, fork and remix.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/cli",
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm --workspace app run dev",
+    "db:local": "npm --workspace app run db:local",
+    "deploy": "npm --workspace app run deploy",
+    "typecheck": "npm --workspace app run typecheck",
+    "test": "node --test \"packages/cli/test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

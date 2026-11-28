@@ -1,0 +1,27 @@
+{
+  "name": "retakes-cli",
+  "version": "0.1.0",
+  "description": "The retake CLI: version every render your agent makes, push it, pull frame comments back.",
+  "type": "module",
+  "bin": {
+    "retake": "bin/retake.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "video",
+    "agents",
+    "version-control",
+    "hyperframes",
+    "remotion",
+    "claude-code",
+    "codex"
+  ],
+  "license": "MIT"
+}
