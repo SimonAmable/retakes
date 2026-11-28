@@ -402,7 +402,7 @@ form { margin: 0; }
 
 /* compare */
 .cpick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-select, input[type="text"], input:not([type]) { background: var(--bg2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font: 14px Inter, sans-serif; max-width: 100%; }
+select, input[type="text"], input:not([type]), input[type="password"] { background: var(--bg2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font: 14px Inter, sans-serif; max-width: 100%; }
 .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 9px; overflow: hidden; }
 .seg button { background: none; border: 0; color: var(--muted); padding: 8px 12px; font: 500 13px Inter, sans-serif; cursor: pointer; }
 .seg button.on { background: var(--bg3); color: var(--text); }
@@ -604,3 +604,18 @@ h1, .hero h1 { font-family: "Fraunces", Georgia, serif; font-weight: 600; letter
 }
 .dnote { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); font-size: 14px; color: var(--muted) !important; }
 .dnote svg { flex: none; margin-top: 4px; }
+
+/* sign in */
+.login { max-width: 380px; margin: 6vh auto 0; }
+.login h1 { text-align: center; margin-bottom: 10px; }
+.login > p.muted { text-align: center; margin: 0 0 18px; line-height: 1.6; }
+.login-err { border: 1px solid color-mix(in srgb, #ff5a5a 50%, var(--line)); background: color-mix(in srgb, #ff5a5a 9%, var(--bg2)); color: #ffd1d1; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.login .btn.google { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
+.login-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
+.login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.login-form { display: grid; gap: 12px; margin-top: 18px; }
+.login-or + .login-form { margin-top: 0; }
+.login-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.login-form input { width: 100%; }
+.login .notice { margin-top: 18px; }
+.login .notice p { margin: 6px 0 0; line-height: 1.6; color: var(--muted); }

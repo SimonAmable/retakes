@@ -110,28 +110,41 @@ Billing is stubbed (`/billing/checkout` returns 501). Set a user's plan in D1 un
 
 ## Self-hosting
 
-1. Deploy: click the button above, or
-   ```sh
-   cd app
-   npx wrangler d1 create retakes        # paste the id into wrangler.jsonc
-   npx wrangler r2 bucket create retakes-media
-   npm run deploy
-   ```
-2. In `wrangler.jsonc` set `SELF_HOSTED` to `"1"` (no limits, no billing).
-3. Create a GitHub OAuth app (callback `https://your.domain/auth/github/callback`) and add the secrets:
-   ```sh
-   npx wrangler secret put GITHUB_CLIENT_ID
-   npx wrangler secret put GITHUB_CLIENT_SECRET
-   ```
-4. `retake login --remote https://your.domain`
+Your own copy is one Cloudflare Worker with a D1 database and an R2 bucket. It fits in Cloudflare's free tier for personal use, and R2 doesn't charge for downloads.
+
+1. Click **Deploy to Cloudflare** above. It copies this repo into your GitHub account, creates the Worker, database and bucket, and asks for one secret: `OWNER_PASSWORD`, the password you sign in with.
+2. Open the `*.workers.dev` URL it gives you, pick your handle and enter that password.
+3. Point the CLI at it: `retake login --remote https://your-worker.workers.dev`
+
+No OAuth app to set up, and no plans or billing (`SELF_HOSTED` is `1`). Updates: pull new commits into your copy and push; Cloudflare redeploys and applies database migrations.
+
+**Let other people in (optional).** Create a Google OAuth client (Google Cloud console → APIs & Services → Credentials → OAuth client ID → Web application) with redirect URI `https://your.domain/auth/google/callback`, then in the Worker's **Settings → Variables and secrets** add:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Secret | From the OAuth client |
+| `ALLOWED_EMAILS` | Variable | Google emails that may join, comma-separated, or `*` for anyone |
+
+On a self-hosted copy, Google accounts not on the list are turned away, so strangers can't fill your bucket.
+
+**Publishing for others?** Set `OPERATOR_NAME`, `CONTACT_EMAIL` and `LEGAL_JURISDICTION` to show privacy and terms pages that name you.
+
+**Without the button:**
+
+```sh
+cd app
+npx wrangler d1 create retakes          # paste the database_id into wrangler.jsonc
+npx wrangler r2 bucket create retakes-media
+npx wrangler secret put OWNER_PASSWORD
+npm run deploy
+```
 
 ## Develop
 
 ```sh
 npm install
-cp app/.dev.vars.example app/.dev.vars   # enables dev login
 npm run db:local
-npm run dev                              # http://localhost:8787
+npm run dev                              # http://localhost:8787, with a dev login form
 node packages/cli/bin/retake.js login --remote http://127.0.0.1:8787
 npm test
 ```

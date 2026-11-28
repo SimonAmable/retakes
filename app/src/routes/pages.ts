@@ -9,6 +9,7 @@ import { agentChip, avatar, codeBlock, copyPromptButton, copyPromptPill, engineL
 import { AGENTS, agentMark, agentRow } from "../views/agents";
 import { docShell, steps, type DocSection } from "../views/docshell";
 import { operator, privacyPage, termsPage } from "../views/legal";
+import { ownerExists, signInMethods } from "./auth";
 import { HttpError, ago, fmtTime, humanBytes, notFound, now, RESERVED } from "../lib/util";
 
 export const pages = new Hono<AppEnv>();
@@ -295,12 +296,13 @@ ${codeBlock("retake watch reference.mp4")}
       body: html`<p>${brand} is one Cloudflare Worker with a D1 database and an R2 bucket. R2 doesn't charge for downloads, which is what makes hosting video cheap.</p>
 <p class="dnote">${icon("info", 14)} The code is under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License</a>: free to run and change for personal and other noncommercial use. Reselling it or running it for a business needs a commercial licence.</p>
 ${steps([
-  ["Deploy", html`Click <b>Deploy to Cloudflare</b> in the README (it creates the Worker, D1 and R2), or run <code>npm run deploy</code> in <code>app/</code>.`],
-  ["Unlock it", html`Set <code>SELF_HOSTED=1</code> to give every account unlimited storage and hide billing.`],
-  ["Add GitHub sign-in", html`Create a GitHub OAuth app with callback <code>https://your.domain/auth/github/callback</code> and set <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code> as secrets.`],
-  ["Fill in the legal pages", html`Set <code>OPERATOR_NAME</code>, <code>CONTACT_EMAIL</code> and <code>LEGAL_JURISDICTION</code> so the privacy policy and terms name you.`],
-  ["Point the CLI at it", html`<code>retake login --remote https://your.domain</code>`],
-])}`,
+  ["Deploy", html`Click <b>Deploy to Cloudflare</b> in the <a href="https://github.com/SimonAmable/retakes">README</a>. It copies the code into your GitHub account and creates the Worker, database and bucket. It asks for one thing: <code>OWNER_PASSWORD</code>, the password you'll sign in with.`],
+  ["Sign in", html`Open your new <code>*.workers.dev</code> URL, pick your handle and enter that password. No OAuth app needed.`],
+  ["Point the CLI at it", html`<code>retake login --remote https://your-worker.workers.dev</code>, then approve the code in the browser.`],
+  ["Invite people (optional)", html`Create a Google OAuth client (callback <code>https://your.domain/auth/google/callback</code>), add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> as secrets, and list who may join in <code>ALLOWED_EMAILS</code> (comma-separated, or <code>*</code> for anyone). Other Google accounts are turned away, so strangers can't fill your bucket.`],
+  ["Updates", html`Pull new commits into your copy of the repo; Cloudflare redeploys on every push and applies database changes on the way.`],
+])}
+<p class="muted">Settings live in the Cloudflare dashboard under your Worker → <b>Settings</b> → <b>Variables and secrets</b>. To publish privacy and terms pages for other people, set <code>OPERATOR_NAME</code>, <code>CONTACT_EMAIL</code> and <code>LEGAL_JURISDICTION</code>.</p>`,
     },
   ];
   return page(c, {
@@ -328,17 +330,45 @@ pages.get("/terms", (c) =>
 );
 
 // ── Login and CLI device approval ────────────────────────────────────────────
-pages.get("/login", (c) => {
+const LOGIN_ERRORS: Record<string, string> = {
+  password: "That password isn't right.",
+  handle: "Pick a handle: letters, numbers and dashes, up to 39 characters.",
+  "handle-taken": "That handle is taken. Pick another.",
+  "not-invited": "This server is private. Ask its owner to add your Google email to ALLOWED_EMAILS.",
+  cancelled: "Sign-in was cancelled.",
+};
+
+const GOOGLE_G = raw(`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`);
+
+pages.get("/login", async (c) => {
   const next = c.req.query("next") ?? "/";
-  const gh = !!c.env.GITHUB_CLIENT_ID;
+  const m = signInMethods(c.env);
+  const firstRun = m.password && !(await ownerExists(c.env));
+  const err = LOGIN_ERRORS[c.req.query("error") ?? ""];
+  const brand = c.env.BRAND_NAME;
+  const none = !m.google && !m.password && !m.dev;
   return page(c, {
-    title: "Log in",
-    body: html`<div class="narrow center-h">
-      <h1>Log in</h1>
-      ${gh ? html`<a class="btn block" href="/auth/github?next=${encodeURIComponent(next)}">Continue with GitHub</a>` : html`<p class="muted">GitHub sign-in isn't configured on this server.</p>`}
-      ${c.env.DEV_LOGIN === "1"
+    title: firstRun ? `Set up ${brand}` : "Sign in",
+    body: html`<div class="login">
+      <h1>${firstRun ? `Set up ${brand}` : "Sign in"}</h1>
+      ${firstRun ? html`<p class="muted">You're the first one here. Pick the handle for your project URLs and enter the owner password you set when you deployed.</p>` : ""}
+      ${err ? html`<p class="login-err">${err}</p>` : ""}
+      ${m.google ? html`<a class="btn ghost block google" href="/auth/google?next=${encodeURIComponent(next)}">${GOOGLE_G} Continue with Google</a>` : ""}
+      ${m.google && m.password ? html`<div class="login-or"><span>or</span></div>` : ""}
+      ${m.password
+        ? html`<form class="login-form" method="post" action="/auth/password"><input type="hidden" name="next" value="${next}">
+            ${firstRun ? html`<label>Handle<input name="handle" required autocomplete="username" pattern="[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,37}[A-Za-z0-9])?" placeholder="e.g. simon" autofocus></label>` : ""}
+            <label>${firstRun ? "Owner password" : "Password"}<input name="password" type="password" required autocomplete="current-password" ${firstRun ? "" : "autofocus"}></label>
+            <button class="btn block">${firstRun ? "Create my account" : "Sign in"}</button>
+          </form>`
+        : ""}
+      ${m.dev
         ? html`<form class="devlogin" method="post" action="/auth/dev"><input type="hidden" name="next" value="${next}">
             <label>Dev login (local only)<input name="handle" placeholder="handle" required pattern="[A-Za-z0-9\\-]+"></label><button class="btn ghost">Log in</button></form>`
+        : ""}
+      ${none
+        ? html`<div class="notice"><b>No sign-in is set up on this server yet.</b>
+            <p>Add an <code>OWNER_PASSWORD</code> secret in the Cloudflare dashboard (Workers &amp; Pages → your Worker → Settings → Variables and secrets), then reload this page. <a href="/docs#self-host">Self-hosting guide</a></p></div>`
         : ""}
     </div>`,
   });

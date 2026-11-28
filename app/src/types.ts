@@ -4,12 +4,15 @@ export type Bindings = {
   ASSETS: Fetcher;
   BRAND_NAME: string;
   SELF_HOSTED: string;
-  DEV_LOGIN: string;
+  DEV_LOGIN?: string;
   OPERATOR_NAME?: string;
   CONTACT_EMAIL?: string;
   LEGAL_JURISDICTION?: string;
-  GITHUB_CLIENT_ID?: string;
-  GITHUB_CLIENT_SECRET?: string;
+  // Sign-in. Each method turns on when its secrets are set.
+  OWNER_PASSWORD?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  ALLOWED_EMAILS?: string;
 };
 
 export type User = {

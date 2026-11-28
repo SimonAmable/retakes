@@ -6,8 +6,10 @@
   "observability": { "enabled": true },
   // The web UI's CSS/JS. Everything else is handled by the Worker.
   "assets": { "directory": "./public", "binding": "ASSETS" },
-  // "Deploy to Cloudflare" creates these for you; for a manual deploy run
-  // `wrangler d1 create retakes` and `wrangler r2 bucket create retakes-media`, then paste the id.
+
+  // ── Your own copy (what "Deploy to Cloudflare" and `npm run deploy` set up) ──
+  // The Deploy button creates the database and bucket for you. For a manual deploy run
+  // `npx wrangler d1 create retakes` and `npx wrangler r2 bucket create retakes-media`, then paste the id here.
   "d1_databases": [
     { "binding": "DB", "database_name": "retakes", "migrations_dir": "migrations" }
   ],
@@ -16,14 +18,31 @@
   ],
   "vars": {
     "BRAND_NAME": "Retakes",
-    // "1" = self-hosted: every account gets the unlimited plan and billing is hidden.
-    "SELF_HOSTED": "0",
-    // "1" = a "log in as any handle" form for local development. Never enable in production.
-    "DEV_LOGIN": "0",
-    // Shown on /privacy and /terms. Set these before going live.
-    "OPERATOR_NAME": "Simon Amable",
-    "CONTACT_EMAIL": "simonamable@gmail.com",
-    "LEGAL_JURISDICTION": "Canada"
+    // "1" = self-hosted: no plans or billing, unlimited storage, invite-only Google sign-in.
+    "SELF_HOSTED": "1"
+  },
+  // Secret, asked for by the Deploy button: OWNER_PASSWORD (your sign-in).
+  // Optional, set later in the dashboard or with `wrangler secret put`:
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  Google sign-in for other people
+  // Optional vars: ALLOWED_EMAILS (comma list, or "*"), OPERATOR_NAME, CONTACT_EMAIL, LEGAL_JURISDICTION.
+
+  "env": {
+    // ── The public service at retakes.video: `npm run deploy:hosted` ──
+    "hosted": {
+      "d1_databases": [
+        { "binding": "DB", "database_name": "retakes-hosted", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "retakes-hosted-media" }
+      ],
+      "vars": {
+        "BRAND_NAME": "Retakes",
+        "SELF_HOSTED": "0",
+        "OPERATOR_NAME": "Simon Amable",
+        "CONTACT_EMAIL": "simonamable@gmail.com",
+        "LEGAL_JURISDICTION": "Canada"
+      }
+      // Secrets (wrangler secret put --env hosted): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+    }
   }
-  // Secrets (wrangler secret put): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 }

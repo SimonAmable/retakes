@@ -40,7 +40,7 @@ export function privacyPage(o: Operator) {
         title: "What we collect",
         icon: "layers",
         body: html`<div class="dgrid">
-  <div class="dcard"><b>Your account</b><p>When you sign in with GitHub we receive and keep your GitHub user ID, username, display name and avatar URL. We ask GitHub only for read access to your public profile, not your email or repositories.</p></div>
+  <div class="dcard"><b>Your account</b><p>When you sign in with Google we receive and keep your Google account ID, display name and profile photo URL, and you pick a handle for your project URLs. We don't ask Google for your email address, contacts or anything else.</p></div>
   <div class="dcard"><b>What you upload</b><p>Project titles and descriptions, the source files of each version, renders and the previews and posters made from them, version messages, the prompts you or your agent attach, and comments with their position in the frame.</p></div>
   <div class="dcard"><b>Sign-in credentials</b><p>A session cookie for the website (kept 30 days) and the CLI tokens you create, with their label and when each was last used. We store only a hash of each cookie and token, never the value itself.</p></div>
   <div class="dcard"><b>Usage needed to run the service</b><p>How much storage you use, for plan limits. Our hosting provider processes IP addresses and request details to deliver and protect the site.</p></div>
@@ -71,7 +71,7 @@ export function privacyPage(o: Operator) {
         icon: "server",
         body: html`<ul>
   <li><b>Cloudflare</b> hosts the app, its database and file storage, on servers in many countries.</li>
-  <li><b>GitHub</b> handles sign-in.</li>
+  <li><b>Google</b> handles sign-in.</li>
   <li>If paid plans launch, a payment processor will handle card details; we will never see or store full card numbers, and this policy will name it first.</li>
 </ul>
 <p>We may disclose data if the law requires it, or to protect people or the service from harm.</p>`,
@@ -124,7 +124,7 @@ export function termsPage(o: Operator) {
         title: "Your account",
         icon: "lock",
         body: html`<ul>
-  <li>You sign in with GitHub and must be at least 13, or older if your country requires it.</li>
+  <li>You sign in with a Google account and must be at least 13, or older if your country requires it.</li>
   <li>You're responsible for activity under your account, including anything an AI agent does with a CLI token you created. Keep tokens secret and revoke any you no longer use.</li>
   <li>Tell us promptly if you think your account has been compromised.</li>
 </ul>`,

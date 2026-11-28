@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --var DEV_LOGIN:1",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:remote": "wrangler d1 migrations apply DB --remote",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy:hosted": "wrangler d1 migrations apply DB --remote --env hosted && wrangler deploy --env hosted",
     "typecheck": "tsc --noEmit",
     "types": "wrangler types"
   },
@@ -16,5 +17,24 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "wrangler": "^4.169.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "OWNER_PASSWORD": {
+        "description": "The password **you** sign in with. Use something long and random (for example the output of `openssl rand -base64 24`). On first sign-in you pick your handle."
+      },
+      "SELF_HOSTED": {
+        "description": "Leave as `1` for your own copy: no plans or billing and no storage limits."
+      },
+      "BRAND_NAME": {
+        "description": "The name shown in the header and page titles."
+      },
+      "DB": {
+        "description": "Stores projects, versions and comments. Video files go in the bucket."
+      },
+      "BUCKET": {
+        "description": "Stores renders and source files. R2 doesn't charge for downloads."
+      }
+    }
   }
 }

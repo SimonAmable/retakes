@@ -97,7 +97,7 @@ export function layout(o: PageOpts) {
 <footer class="foot"><div class="wrap foot-in">
   <span class="foot-brand">${LOGO} ${brand} is source available, free for personal use.</span>
   <span class="grow"></span>
-  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a>${isSelfHosted(o.env) && !o.env.OPERATOR_NAME ? "" : html`<a href="/privacy">Privacy</a><a href="/terms">Terms</a>`}
 </div></footer>
 ${startModal(prompt)}
 <script type="module" src="/static/app.js"></script>
