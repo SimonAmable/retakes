@@ -8,7 +8,7 @@
 - **Built for agents.** Public skills teach Claude Code and Codex to save after each render, record the prompt, study references, recreate them, and start every revision from `retake feedback`.
 - **Private by default.** Everything you push is visible only to you until you press **Make public** or run `retake push --public`.
 - **Cheap to host.** One Cloudflare Worker, D1 and R2 (no fees when people watch). Files are content-addressed, so unchanged files and forks cost nothing.
-- **Open source (MIT).** Use the hosted version or deploy your own in one click.
+- **Source available, free for personal use.** Use the hosted version or deploy your own copy in one click. Selling it or using it commercially needs a separate licence (see [License](#license)).
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/SimonAmable/retakes/tree/main/app)
 
@@ -145,3 +145,7 @@ See [AGENTS.md](AGENTS.md) for the layout and the rules.
 - New projects, forks and remixes start private. Private projects, their pages and their files return 404 to everyone but the owner.
 - A fork on the web is a new project whose first version points at the same objects: no copy. A CLI fork references the original render by hash, so it uploads nothing until something changes.
 - On the free plan, renders beyond the newest three per project are deleted once nothing else uses them; their preview and source stay, so the video can be re-rendered.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE). You can clone, run, change and self-host Retakes for personal and other noncommercial use. Selling it, offering it as a paid service, or using it inside a business needs a commercial licence: email simonamable@gmail.com.

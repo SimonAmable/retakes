@@ -1,4 +1,5 @@
 // Retakes web client: copy buttons, tabs, modals, the review player and compare view.
+import { mountShaders } from "./shaders.js";
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const el = (tag, props = {}, ...kids) => {
@@ -449,3 +450,28 @@ function comparePage() {
 const pageName = document.body.dataset.page;
 if (pageName === "version" && $("#page-data")) versionPage();
 if (pageName === "compare") comparePage();
+mountShaders();
+
+// Docs and legal pages: highlight the section being read in the contents list.
+(() => {
+  const links = new Map($$("[data-toc]").map((a) => [a.dataset.toc, a]));
+  if (!links.size) return;
+  const mark = (id) => {
+    for (const [k, a] of links) a.classList.toggle("on", k === id);
+    const on = links.get(id);
+    if (on && matchMedia("(max-width: 900px)").matches) on.scrollIntoView({ block: "nearest", inline: "center" });
+  };
+  // The current section is the last one whose top has scrolled above a line near the top.
+  const secs = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    let cur = secs[0];
+    for (const s of secs) if (s.getBoundingClientRect().top < 140) cur = s;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+    if (cur) mark(cur.id);
+  };
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  addEventListener("load", update);
+  update();
+})();

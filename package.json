@@ -2,7 +2,7 @@
   "name": "retakes",
   "private": true,
   "description": "Version control for agent-made video: every render, the prompt behind it, compare, frame comments your agent can fix, fork and remix.",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "workspaces": [
     "packages/cli",
     "app"

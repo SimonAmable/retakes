@@ -2,6 +2,12 @@ import type { Bindings, ProjectRow, User, VersionRow } from "../types";
 import { html, raw, type Raw } from "../lib/html";
 import { isSelfHosted } from "../lib/plans";
 import { ago } from "../lib/util";
+import { agentRow, agentStack } from "./agents";
+
+// A live shader canvas (see public/static/shaders.js). The CSS background is the no-WebGL fallback.
+export function shader(name: string, seed = 1, cls = "", dim = 1) {
+  return html`<canvas class="shader ${cls}" data-shader="${name}" data-seed="${String(seed)}" data-dim="${String(dim)}" aria-hidden="true"></canvas>`;
+}
 
 export type Crumb = { label: string; href?: string };
 export type PageOpts = {
@@ -68,7 +74,7 @@ export function layout(o: PageOpts) {
 <meta name="description" content="${o.description ?? "Every render your agent makes, with the prompt behind it. Compare cuts, mark the frame that's wrong, and your agent pulls the fix list."}">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body data-page="${o.page ?? ""}">
@@ -89,9 +95,9 @@ export function layout(o: PageOpts) {
 </header>
 <main class="${o.wide ? "wrap wide" : "wrap"}">${o.body}</main>
 <footer class="foot"><div class="wrap foot-in">
-  <span class="foot-brand">${LOGO} ${brand} is open source (MIT).</span>
+  <span class="foot-brand">${LOGO} ${brand} is source available, free for personal use.</span>
   <span class="grow"></span>
-  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a>
+  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
 </div></footer>
 ${startModal(prompt)}
 <script type="module" src="/static/app.js"></script>
@@ -108,7 +114,7 @@ function startModal(prompt: string) {
     <div class="howto">
       <figure class="how">
         <div class="how-art">
-          <div class="agents-row"><span>Claude Code</span><span>Codex</span><span>Cursor</span><span>Gemini CLI</span></div>
+          ${agentRow(false)}
           <div class="fake-input"><p>${prompt}</p><div class="fi-row"><kbd class="mod">Ctrl</kbd><kbd>V</kbd><span class="grow"></span><span class="send">${icon("arrow", 14)}</span></div></div>
         </div>
         <figcaption><b><span class="n">1</span>Paste it into your agent</b><span>Claude Code, Codex or whichever one you use.</span></figcaption>
@@ -123,7 +129,7 @@ function startModal(prompt: string) {
       <figure class="how">
         <div class="how-art chat">
           <p class="bub agent">Here's version 1 of your video.</p>
-          <div class="mini-player"><span class="mp-play">${raw(`<svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`)}</span><span class="mp-lock">${icon("lock", 12)} private</span></div>
+          <div class="mini-player">${shader("lumen", 2, "cover")}<span class="mp-title">Ship the cut.</span><span class="mp-play">${raw(`<svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`)}</span><span class="mp-lock">${icon("lock", 12)} private</span></div>
         </div>
         <figcaption><b><span class="n">3</span>Get your link</b><span>Approve the sign-in and your agent hands you a private link.</span></figcaption>
       </figure>
@@ -150,7 +156,7 @@ export function projectCard(p: ProjectRow & { cover_id?: string | null; head_dur
   return html`<a class="card" href="${href}">
     <div class="thumb">${p.cover_id && p.head_poster
       ? html`<img loading="lazy" src="/media/${p.cover_id}/poster" alt="">`
-      : html`<div class="thumb-empty">no render yet</div>`}
+      : html`${shader("mono", p.title.length % 7, "cover")}<div class="thumb-empty">no render yet</div>`}
       ${p.head_duration ? html`<span class="dur">${p.head_duration.toFixed(1)}s</span>` : ""}
       ${showVisibility && p.visibility === "private" ? html`<span class="tlock" title="Private">${icon("lock", 12)}</span>` : ""}
     </div>
@@ -195,4 +201,9 @@ export function codeBlock(cmd: string) {
 
 export function copyPromptButton(origin: string, brand: string, label = "Copy prompt", cls = "btn lg") {
   return html`<button class="${cls}" type="button" data-copy="${installPrompt(origin, brand)}" data-then="start-modal">${icon("copy", 16)} ${label}</button>`;
+}
+
+// The pill form: agent marks on the left, the copy action on the right.
+export function copyPromptPill(origin: string, brand: string) {
+  return html`<button class="cta-pill" type="button" data-copy="${installPrompt(origin, brand)}" data-then="start-modal">${agentStack()}<span class="cta-act">${icon("copy", 15)} Copy prompt</span></button>`;
 }

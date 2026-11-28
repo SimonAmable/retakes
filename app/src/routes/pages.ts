@@ -5,7 +5,10 @@ import { createToken, requireUser } from "../lib/auth";
 import { PLANS, planFor, isSelfHosted } from "../lib/plans";
 import { canWrite, forkProject, projectByHandle, readManifest, readable, versionByNumber, versionJson, versionsOf, timelineOf } from "../lib/data";
 import { commentsFor, diffManifests } from "./api";
-import { agentChip, avatar, codeBlock, copyPromptButton, engineLabel, grid, icon, installPrompt, layout, versionItem, visibilityChip } from "../views/layout";
+import { agentChip, avatar, codeBlock, copyPromptButton, copyPromptPill, engineLabel, grid, icon, installPrompt, layout, shader, versionItem, visibilityChip } from "../views/layout";
+import { AGENTS, agentMark, agentRow } from "../views/agents";
+import { docShell, steps, type DocSection } from "../views/docshell";
+import { operator, privacyPage, termsPage } from "../views/legal";
 import { HttpError, ago, fmtTime, humanBytes, notFound, now, RESERVED } from "../lib/util";
 
 export const pages = new Hono<AppEnv>();
@@ -42,11 +45,11 @@ function appMock(origin: string) {
       <div class="ws-row">${icon("info", 13)} About</div>
       <div class="ws-row">${icon("file", 13)} Files <span class="grow"></span><small>42</small></div>
       <div class="ws-h">Versions</div>
-      ${vers.map(([n, msg, on]) => html`<div class="ws-v${on ? " on" : ""}"><span class="ws-thumb g${n}"></span><span class="ws-t"><b>Version ${n}${on ? html` <em>Latest</em>` : ""}</b><small>${msg}</small></span></div>`)}
+      ${vers.map(([n, msg, on]) => html`<div class="ws-v${on ? " on" : ""}"><span class="ws-thumb">${shader("aurora", n, "cover")}</span><span class="ws-t"><b>Version ${n}${on ? html` <em>Latest</em>` : ""}</b><small>${msg}</small></span></div>`)}
     </aside>
     <div class="wmain">
       <div class="wm-h"><b>Version 4</b><span class="latest">Latest</span><span class="muted">by Claude Code · 2m ago</span></div>
-      <div class="wm-frame">
+      <div class="wm-frame">${shader("lumen", 4, "cover")}
         <div class="wm-scene"><span class="wm-kicker">Introducing</span><span class="wm-big">Ship the cut.</span><span class="wm-logo"></span></div>
         <span class="wm-pin"><span>1</span></span>
         <div class="wm-note"><div class="wm-note-h"><b>@you</b><code>0:07.12</code><span>s03-logo.html @ 1.20s</span></div><p>Logo lands a beat late. Pull it 4 frames earlier.</p></div>
@@ -63,20 +66,17 @@ function appMock(origin: string) {
 function featureArt(kind: string) {
   switch (kind) {
     case "versions":
-      return html`<div class="fa fa-versions"><p class="fa-quote">"cut the pause before the logo"</p><div class="fa-chips">${[1, 2, 3, 4, 5, 6].map((n) => html`<span class="${n === 6 ? "on" : ""}">V${n}</span>`)}</div></div>`;
+      return html`<div class="fa fa-versions">${shader("silk", 1, "cover", 0.55)}<p class="fa-quote">"cut the pause before the logo"</p><div class="fa-chips">${[1, 2, 3, 4, 5, 6].map((n) => html`<span class="${n === 6 ? "on" : ""}">V${n}</span>`)}</div></div>`;
     case "back":
-      return html`<div class="fa fa-back"><div class="fa-line">${[1, 2, 3, 4, 5].map((n) => html`<span class="${n === 3 ? "on" : n > 3 ? "dim" : ""}">V${n}</span>`)}</div><code>retake checkout 3</code></div>`;
+      return html`<div class="fa fa-back">${shader("caustics", 1, "cover", 0.5)}<div class="fa-line">${[1, 2, 3, 4, 5].map((n) => html`<span class="${n === 3 ? "on" : n > 3 ? "dim" : ""}">V${n}</span>`)}</div><code>retake checkout 3</code></div>`;
     case "compare":
-      return html`<div class="fa fa-compare"><div class="fa-two"><span class="fa-f a"><i>V3</i></span><span class="fa-f b"><i>V4</i></span></div></div>`;
+      return html`<div class="fa fa-compare">${shader("ember", 1, "cover", 0.4)}<div class="fa-two"><span class="fa-f">${shader("aurora", 3, "cover")}<i>V3</i></span><span class="fa-f">${shader("aurora", 4, "cover")}<i>V4</i></span></div></div>`;
     case "mark":
-      return html`<div class="fa fa-mark"><span class="fa-frame"><span class="fa-pin"></span><span class="fa-box"></span></span><code>$ retake feedback<br><span>s03-logo.html @ 1.20s · "4 frames earlier"</span></code></div>`;
+      return html`<div class="fa fa-mark">${shader("silk", 3, "cover", 0.45)}<span class="fa-frame">${shader("aurora", 4, "cover")}<span class="fa-pin"></span><span class="fa-box"></span></span><code>$ retake feedback<br><span>s03-logo.html @ 1.20s · "4 frames earlier"</span></code></div>`;
     case "watch":
-      return html`<div class="fa fa-watch"><div class="fa-bars">${Array.from({ length: 40 }, (_, i) => {
-        const h = Math.round(18 + 70 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23)));
-        return html`<span style="height:${h}%"${i % 8 === 0 ? raw(' class="cut"') : ""}></span>`;
-      })}</div><div class="fa-beats">${Array.from({ length: 16 }, () => html`<i></i>`)}</div></div>`;
+      return html`<div class="fa fa-watch">${shader("bands", 2, "cover")}<code class="fa-cmd">$ retake watch launch.mp4</code></div>`;
     case "remix":
-      return html`<div class="fa fa-remix"><span class="node">@studio/launch-ad</span><span class="branch"></span><span class="nodes"><span class="node you">you/launch-ad <em>fork</em></span><span class="node you">you/my-product <em>remix</em></span></span></div>`;
+      return html`<div class="fa fa-remix">${shader("caustics", 2, "cover", 0.45)}<span class="node">@studio/launch-ad</span><span class="branch"></span><span class="nodes"><span class="node you">you/launch-ad <em>fork</em></span><span class="node you">you/my-product <em>remix</em></span></span></div>`;
   }
   return html``;
 }
@@ -97,12 +97,12 @@ pages.get("/", async (c) => {
     page: "home",
     body: html`
 <section class="hero">
-  <a class="pill" href="/docs">${icon("sparkle", 13)} Open source · works with any video engine</a>
+  <a class="pill" href="/docs">${icon("sparkle", 13)} Free for personal use · works with any video engine</a>
   <h1>Version control for<br>agent-made video</h1>
   <p class="lede">Keep every video you make with AI: each render, its source and the prompt behind it, private until you share it.</p>
   <div class="hero-cta">${copyPromptButton(origin, brand)}</div>
   <p class="hint">Paste it into Claude Code, Codex, Cursor or any agent.</p>
-  <div class="agents"><span>Claude Code</span><span>Codex</span><span>Cursor</span><span>Gemini CLI</span><span>OpenCode</span></div>
+  <div class="agents">${agentRow(true)}</div>
   <div class="feats">
     <span>${icon("history")} Version control</span><span>${icon("message")} Every prompt saved</span><span>${icon("pin")} Frame comments</span>
     <span>${icon("fork")} Fork and remix</span><span>${icon("eye")} Video understanding</span><span>${icon("lock")} Private by default</span>
@@ -126,13 +126,14 @@ ${recent.length
 
 <section class="final">
   <h2>Start your first video</h2>
-  <div class="prompt-box"><p>${installPrompt(origin, brand)}</p>${copyPromptButton(origin, brand)}</div>
+  <div class="prompt-box"><p>${installPrompt(origin, brand)}</p></div>
+  ${copyPromptPill(origin, brand)}
   <p class="hint">Prefer the terminal? <code>npm i -g retakes-cli && retake skill install</code></p>
 </section>
 
 <section class="selfhost">
   <span class="pb-ic">${icon("server", 20)}</span>
-  <div><h3>Run your own</h3><p>${brand} is one Cloudflare Worker with D1 and R2. Deploy it in one click and point the CLI at it with <code>retake login --remote https://your.domain</code>.</p></div>
+  <div><h3>Run your own</h3><p>${brand} is one Cloudflare Worker with D1 and R2. Deploy it in one click for personal use and point the CLI at it with <code>retake login --remote https://your.domain</code>.</p></div>
   <a class="btn ghost" href="/docs#self-host">Self-hosting guide</a>
 </section>`,
   });
@@ -198,71 +199,133 @@ pages.post("/billing/checkout", (c) => {
 pages.get("/docs", (c) => {
   const origin = new URL(c.req.url).origin;
   const brand = c.env.BRAND_NAME;
+  const remoteFlag = origin.includes("retakes.video") ? "" : ` --remote ${origin}`;
+  const how: Record<string, string> = { "claude-code": "Skill", codex: "Skill" };
+  const sections: DocSection[] = [
+    {
+      id: "quickstart",
+      title: "Quickstart",
+      icon: "sparkle",
+      body: html`<div class="dfeature">${shader("lumen", 5, "cover")}
+  <div><b>The fast way</b><p>Copy this prompt into your agent. It installs the CLI and the skills, signs you in, and asks what to make.</p></div>
+  ${copyPromptPill(origin, brand)}
+</div>
+<p class="dsub">Or by hand:</p>
+${steps([
+  ["Install the CLI", codeBlock("npm i -g retakes-cli")],
+  ["Sign in", codeBlock(`retake login${remoteFlag}`)],
+  ["Version a video folder", html`${codeBlock("retake init")}${codeBlock('retake save -m "first cut" --prompt "45s launch ad, green shader look"')}${codeBlock("retake push")}`],
+])}
+<p><code>save</code> snapshots every source file (content-addressed, so unchanged files cost nothing) and attaches the newest render from your engine's output folder. <code>push</code> uploads only what the server doesn't have yet, with a 540p preview and a poster made locally by ffmpeg.</p>`,
+    },
+    {
+      id: "privacy",
+      title: "Private by default",
+      icon: "lock",
+      body: html`<div class="dgrid two">
+  <div class="dcard"><b>${icon("lock", 14)} Private</b><p>Every new project. Only you can see it, and its files are served only to you.</p><code>retake push --private</code></div>
+  <div class="dcard"><b>${icon("globe", 14)} Public</b><p>Listed in Explore. Anyone can watch, fork and remix it.</p><code>retake push --public</code></div>
+</div>
+<p>Press <b>Make public</b> on a project page, or start a folder public with <code>retake init --public</code>.</p>`,
+    },
+    {
+      id: "agents",
+      title: "Agents",
+      icon: "terminal",
+      body: html`<p>Any agent that can run shell commands can use ${brand}. Claude Code and Codex get a skill installed; the others take the copy-paste prompt or an <code>AGENTS.md</code> block.</p>
+<ul class="agent-grid">${AGENTS.map((a) => html`<li>${agentMark(a, 20)}<span><b>${a.name}</b><small>${how[a.id] ?? "Prompt or AGENTS.md"}</small></span></li>`)}</ul>
+${codeBlock("retake skill install")}
+<p>Installs the skill into <code>~/.claude/skills</code> and <code>~/.codex/skills</code>. From then on your agent saves after each render, writes down the prompt it was working from, and starts each revision with <code>retake feedback</code>. <code>retake skill agents-md</code> prints a block for repos that use <code>AGENTS.md</code>.</p>`,
+    },
+    {
+      id: "watch",
+      title: "Video understanding",
+      icon: "eye",
+      body: html`<p>Most agents read images well but can't play video. <code>retake watch</code> measures a video locally, with no API keys, and writes a watch pack the agent can read.</p>
+${codeBlock("retake watch reference.mp4")}
+<div class="dgrid three">
+  <div class="dcard"><b>${icon("wave", 14)} Timeline</b><p>Motion, audio, beats and cuts in one strip, plus an overview sheet.</p></div>
+  <div class="dcard"><b>${icon("layers", 14)} Shots</b><p>One strip per shot, every-frame bursts of transitions, a shot table with palettes.</p></div>
+  <div class="dcard"><b>${icon("compare", 14)} Match</b><p><code>retake match</code> scores your render against a reference, shot by shot, and only re-checks what changed.</p></div>
+</div>
+<p><code>retake vdiff</code> shows which shots changed between your last two takes. The <b>retakes-recreate</b> skill ties it together: direction questions, cue sheet approval, build, match, fix.</p>`,
+    },
+    {
+      id: "review",
+      title: "Review loop",
+      icon: "pin",
+      body: steps([
+        ["Mark the frame", html`Open the project, press <b>Comment</b>, click the spot that's wrong and say what should change.`],
+        ["Your agent pulls the notes", html`<code>retake feedback</code> gives each note with its version, timestamp, scene file and local time (HyperFrames) or frame number (Remotion), and a still with the region boxed.`],
+        ["It fixes and closes them", html`It renders, then runs <code>retake save -m "…" --resolves c_abc,c_def</code> and <code>retake push</code>. The notes close themselves.`],
+      ]),
+    },
+    {
+      id: "commands",
+      title: "Commands",
+      icon: "terminal",
+      body: html`<div class="tbl-wrap"><table class="tbl">
+<tr><td><code>init [dir] [--public]</code></td><td>Start versioning a folder. Detects HyperFrames or Remotion, or treats it as any folder.</td></tr>
+<tr><td><code>save -m "…" [--prompt "…"]</code></td><td>Snapshot source and the newest render. <code>--render file</code> picks one; <code>--amend</code> attaches a render to the last unpushed version.</td></tr>
+<tr><td><code>log</code> · <code>status</code> · <code>diff [a] [b] --patch</code></td><td>History, what changed, line diffs between versions.</td></tr>
+<tr><td><code>checkout &lt;n&gt;</code></td><td>Put a version's source back. The next save branches from it.</td></tr>
+<tr><td><code>push [--public|--private]</code></td><td>Upload new versions. Projects stay private unless you pass <code>--public</code>.</td></tr>
+<tr><td><code>feedback</code></td><td>Open frame comments, mapped to the source, with marked stills.</td></tr>
+<tr><td><code>fork handle/slug[@n]</code></td><td>Copy a public project to build on.</td></tr>
+<tr><td><code>remix handle/slug[@n]</code></td><td>New project in another video's style: the reference, its source, a watch pack and a brief.</td></tr>
+<tr><td><code>watch &lt;video&gt;</code></td><td>Watch pack: timeline, overview, shot strips, bursts, beats, cue sheet.</td></tr>
+<tr><td><code>match &lt;reference&gt;</code> · <code>vdiff</code></td><td>Shot-by-shot score against a reference; what changed between takes.</td></tr>
+</table></div>`,
+    },
+    {
+      id: "engines",
+      title: "Engines",
+      icon: "layers",
+      body: html`<div class="dgrid three">
+  <div class="dcard art">${shader("aurora", 6, "cover", 0.55)}<b>HyperFrames</b><p>Scenes are read from <code>index.html</code>, so a comment points at <code>s08-features.html @ 2.12s</code>.</p></div>
+  <div class="dcard art">${shader("ember", 2, "cover", 0.45)}<b>Remotion</b><p>Comments carry the frame number of the composition.</p></div>
+  <div class="dcard art">${shader("caustics", 5, "cover", 0.5)}<b>Anything else</b><p>ffmpeg scripts, footage edits, other tools: versions, compare and comments all work, just without a scene map.</p></div>
+</div>
+<p>Each adapter is about 40 lines in <code>packages/cli/src/adapters</code>.</p>`,
+    },
+    {
+      id: "self-host",
+      title: "Self-hosting",
+      icon: "server",
+      body: html`<p>${brand} is one Cloudflare Worker with a D1 database and an R2 bucket. R2 doesn't charge for downloads, which is what makes hosting video cheap.</p>
+<p class="dnote">${icon("info", 14)} The code is under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License</a>: free to run and change for personal and other noncommercial use. Reselling it or running it for a business needs a commercial licence.</p>
+${steps([
+  ["Deploy", html`Click <b>Deploy to Cloudflare</b> in the README (it creates the Worker, D1 and R2), or run <code>npm run deploy</code> in <code>app/</code>.`],
+  ["Unlock it", html`Set <code>SELF_HOSTED=1</code> to give every account unlimited storage and hide billing.`],
+  ["Add GitHub sign-in", html`Create a GitHub OAuth app with callback <code>https://your.domain/auth/github/callback</code> and set <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code> as secrets.`],
+  ["Fill in the legal pages", html`Set <code>OPERATOR_NAME</code>, <code>CONTACT_EMAIL</code> and <code>LEGAL_JURISDICTION</code> so the privacy policy and terms name you.`],
+  ["Point the CLI at it", html`<code>retake login --remote https://your.domain</code>`],
+])}`,
+    },
+  ];
   return page(c, {
     title: "Docs",
     page: "docs",
-    body: html`<article class="docs">
-<h1>${brand} docs</h1>
-<p class="lede">${brand} keeps every version of a video your agent makes: the source, the render and the prompt. It works with any engine; HyperFrames and Remotion get extra smarts.</p>
-
-<h2 id="quickstart">Quickstart</h2>
-<p>The fastest way: copy this prompt and paste it into your agent. It installs the CLI and the skills, signs you in, and asks what to make.</p>
-<div class="hero-cta left">${copyPromptButton(origin, brand)}</div>
-<p>Or by hand:</p>
-${codeBlock("npm i -g retakes-cli")}
-${codeBlock(`retake login${origin.includes("retakes.video") ? "" : ` --remote ${origin}`}`)}
-<p>In your video project folder:</p>
-${codeBlock("retake init")}
-${codeBlock('retake save -m "first cut" --prompt "45s launch ad, green shader look"')}
-${codeBlock("retake push")}
-<p><code>save</code> snapshots every source file (content-addressed, so unchanged files cost nothing) and attaches the newest render from your engine's output folder. <code>push</code> uploads only what the server doesn't have yet and makes a 540p preview and a poster locally with ffmpeg.</p>
-<h2 id="privacy">Private by default</h2>
-<p>Every project starts private: only you can see it, and its files are served only to you. To share one, press <b>Make public</b> on its page or run <code>retake push --public</code>; <code>retake push --private</code> hides it again. Public projects appear in Explore, where anyone can watch, fork and remix them. <code>retake init --public</code> makes a folder public from its first push.</p>
-
-<h2 id="agents">Agents: Claude Code and Codex</h2>
-${codeBlock("retake skill install")}
-<p>Installs the ${brand} skill into <code>~/.claude/skills</code> and <code>~/.codex/skills</code>. From then on your agent saves after each render, writes down the prompt it was working from, and starts every revision with <code>retake feedback</code>. For repos that use <code>AGENTS.md</code>, <code>retake skill agents-md</code> prints a block to paste in.</p>
-
-<h2 id="watch">Video understanding for agents</h2>
-<p>Most agents read images well but can't play video. <code>retake watch &lt;video&gt;</code> measures a video locally (no API keys) and writes a watch pack: a timeline strip of motion, audio, beats and cuts; an overview sheet; one strip per shot; every-frame bursts of transitions; a shot table with cut types and palettes; and a draft cue sheet.</p>
-${codeBlock("retake watch reference.mp4")}
-<p><code>retake match &lt;reference&gt;</code> scores your render against it shot by shot (timing, motion, colour, layout) and only makes side-by-side images for shots that fail or changed since the last check. <code>retake vdiff</code> shows which shots changed between your last two takes. The <b>retakes-recreate</b> skill ties it together: direction questions, cue sheet approval, build, match, fix.</p>
-
-<h2 id="review">Review loop</h2>
-<ol>
-<li>Open the project page, press <b>Comment</b>, click the spot in the frame that's wrong and write what should change.</li>
-<li>Your agent runs <code>retake feedback</code>. Each note comes with the version, the timestamp, the scene file and local time (HyperFrames), the frame number (Remotion) and a still with the region boxed.</li>
-<li>It fixes, renders and runs <code>retake save -m "…" --resolves c_abc,c_def</code> then <code>retake push</code>. The notes close themselves.</li>
-</ol>
-
-<h2 id="commands">Commands</h2>
-<table class="tbl">
-<tr><td><code>init [dir]</code></td><td>Start versioning a folder. Detects HyperFrames, Remotion, or treats it as any folder.</td></tr>
-<tr><td><code>save -m "…" [--prompt "…"]</code></td><td>Snapshot source + newest render. <code>--render file</code> to pick one, <code>--amend</code> to attach a render to the last unpushed version.</td></tr>
-<tr><td><code>log</code> · <code>status</code> · <code>diff [a] [b] --patch</code></td><td>History, what changed, line diffs between versions.</td></tr>
-<tr><td><code>checkout &lt;n&gt;</code></td><td>Put a version's source back. The next save branches from it.</td></tr>
-<tr><td><code>push [--public|--private]</code></td><td>Upload new versions. Projects are private until you push with <code>--public</code> or press Make public.</td></tr>
-<tr><td><code>feedback</code></td><td>Open frame comments, mapped to the source, with marked stills.</td></tr>
-<tr><td><code>fork handle/slug[@n]</code></td><td>Copy someone's project to build on.</td></tr>
-<tr><td><code>remix handle/slug[@n]</code></td><td>New project in another video's style: reference video, its source, a watch pack and a brief.</td></tr>
-<tr><td><code>watch &lt;video&gt;</code></td><td>Watch pack: timeline, overview, shot strips, bursts, beats, cue sheet.</td></tr>
-<tr><td><code>match &lt;reference&gt;</code> · <code>vdiff</code></td><td>Shot-by-shot score against a reference; what changed between takes. Incremental.</td></tr>
-</table>
-
-<h2 id="engines">Engines</h2>
-<p><b>HyperFrames</b>: scenes are read from <code>index.html</code>, so comments point at <code>compositions/s08-features.html @ 2.12s</code>. <b>Remotion</b>: comments carry the frame number. <b>Anything else</b> (ffmpeg scripts, footage edits, other tools): versions, compare and comments all work; there's just no scene map. Adapters are ~40 lines each in <code>packages/cli/src/adapters</code>.</p>
-
-<h2 id="self-host">Self-hosting</h2>
-<p>${brand} is a single Cloudflare Worker with a D1 database and an R2 bucket. R2 doesn't charge for downloads, which is what makes hosting video cheap.</p>
-<ol>
-<li>Click <b>Deploy to Cloudflare</b> in the README (it creates the Worker, D1 and R2 for you), or run <code>npm run deploy</code> in <code>app/</code>.</li>
-<li>Set <code>SELF_HOSTED=1</code> to give every account unlimited storage and hide billing.</li>
-<li>Create a GitHub OAuth app with callback <code>https://your.domain/auth/github/callback</code> and set <code>GITHUB_CLIENT_ID</code> / <code>GITHUB_CLIENT_SECRET</code> as secrets.</li>
-<li>Point the CLI at it: <code>retake login --remote https://your.domain</code>.</li>
-</ol>
-</article>`,
+    wide: true,
+    body: docShell({
+      kicker: "Docs",
+      title: `${brand} docs`,
+      art: "lumen",
+      seed: 3,
+      lede: html`${brand} keeps every version of a video your agent makes: the source, the render and the prompt. It works with any engine; HyperFrames and Remotion get extra smarts.`,
+      sections,
+      aside: html`<div class="dtoc-cta"><p>Start in one paste</p>${copyPromptButton(origin, brand, "Copy prompt", "btn sm")}</div>`,
+    }),
   });
 });
+
+pages.get("/privacy", (c) =>
+  page(c, { title: "Privacy policy", page: "legal", wide: true, body: privacyPage(operator(c.env)) }),
+);
+
+pages.get("/terms", (c) =>
+  page(c, { title: "Terms of service", page: "legal", wide: true, body: termsPage(operator(c.env)) }),
+);
 
 // ── Login and CLI device approval ────────────────────────────────────────────
 pages.get("/login", (c) => {
@@ -522,7 +585,7 @@ ${side}
           <span class="rinfo">${r}</span>
           ${user ? html`<button class="btn sm" id="addComment" type="button">${icon("pin", 14)} Comment</button>` : html`<a class="btn ghost sm" href="/login?next=${encodeURIComponent(`${base}/v/${v.number}`)}">Sign in to comment</a>`}
         </div>`
-      : html`<div class="stage empty"><p>This version has no render. Its source is below.</p></div>`}
+      : html`<div class="stage empty">${shader("silk", 2, "cover", 0.5)}<p>This version has no render. Its source is below.</p></div>`}
   </div>
   <div class="vbar">
     <h2>${v.message ?? "untitled"}</h2>

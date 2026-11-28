@@ -19,7 +19,11 @@
     // "1" = self-hosted: every account gets the unlimited plan and billing is hidden.
     "SELF_HOSTED": "0",
     // "1" = a "log in as any handle" form for local development. Never enable in production.
-    "DEV_LOGIN": "0"
+    "DEV_LOGIN": "0",
+    // Shown on /privacy and /terms. Set these before going live.
+    "OPERATOR_NAME": "Simon Amable",
+    "CONTACT_EMAIL": "simonamable@gmail.com",
+    "LEGAL_JURISDICTION": "Canada"
   }
   // Secrets (wrangler secret put): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
 }

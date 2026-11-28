@@ -5,6 +5,9 @@ export type Bindings = {
   BRAND_NAME: string;
   SELF_HOSTED: string;
   DEV_LOGIN: string;
+  OPERATOR_NAME?: string;
+  CONTACT_EMAIL?: string;
+  LEGAL_JURISDICTION?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
 };

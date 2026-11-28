@@ -44,7 +44,7 @@ export const PLANS: Record<Plan["id"], Plan> = {
     keepFullRenders: null,
     privateProjects: true,
     priceMonthly: null,
-    points: ["Your own Cloudflare account", "No limits beyond your Cloudflare bill", "Same app, MIT licensed"],
+    points: ["Your own Cloudflare account", "No limits beyond your Cloudflare bill", "Free for personal and noncommercial use"],
   },
 };
 
