@@ -1,7 +1,7 @@
 {
   "name": "retakes-cli",
   "version": "0.1.0",
-  "description": "The retake CLI: version every render your agent makes, push it, pull frame comments back.",
+  "description": "Version control for AI-made video: save every render your agent makes with its source and prompt, push it, and pull frame comments back as a fix list.",
   "type": "module",
   "bin": {
     "retake": "bin/retake.js"
@@ -9,7 +9,9 @@
   "files": [
     "bin",
     "src",
-    "skills"
+    "skills",
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=20"
@@ -21,7 +23,22 @@
     "hyperframes",
     "remotion",
     "claude-code",
-    "codex"
+    "codex",
+    "ai",
+    "video-editing",
+    "cli",
+    "cursor",
+    "ffmpeg"
   ],
+  "homepage": "https://retakes.simonamable.workers.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SimonAmable/retakes.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/SimonAmable/retakes/issues"
+  },
+  "author": "Simon Amable (https://github.com/SimonAmable)",
   "license": "PolyForm-Noncommercial-1.0.0"
 }
