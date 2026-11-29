@@ -62,7 +62,7 @@ export function installPrompt(origin: string, brand = "Retakes") {
 }
 
 export function layout(o: PageOpts) {
-  const brand = o.env.BRAND_NAME || "Retakes";
+  const brand = "Retakes";
   const title = o.title ? `${o.title} · ${brand}` : `${brand}: version control for agent-made video`;
   const prompt = installPrompt(o.origin ?? DEFAULT_REMOTE, brand);
   return html`<!doctype html>

@@ -4,7 +4,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { AppEnv, Bindings } from "../types";
 import { createSession, destroySession, freeHandle, validHandle } from "../lib/auth";
 import { isSelfHosted } from "../lib/plans";
-import { badRequest, HttpError, notFound, now, randomHex, rid } from "../lib/util";
+import { badRequest, HttpError, notFound, now, randomHex, rid, toHex } from "../lib/util";
 
 export const auth = new Hono<AppEnv>();
 
@@ -15,6 +15,9 @@ export function signInMethods(env: Bindings) {
   return {
     google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
     password: !!env.OWNER_PASSWORD,
+    // Anyone can make a username + password account on the hosted service. A self-hosted copy
+    // has its single owner password instead.
+    accounts: !isSelfHosted(env),
     dev: env.DEV_LOGIN === "1",
   };
 }
@@ -149,6 +152,101 @@ auth.post("/auth/password", async (c) => {
     owner = { id };
   }
   await createSession(c, owner.id);
+  return c.redirect(next);
+});
+
+// ── Username/email + password accounts (hosted service) ──────────────────────
+// PBKDF2-SHA256 at the most iterations Workers allows, with a per-user salt.
+const PBKDF2_ITERATIONS = 100_000;
+const MIN_PASSWORD = 8;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_SIGNUPS = 5; // per IP, per hour
+
+async function pbkdf2(password: string, salt: Uint8Array, iterations: number) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+}
+
+async function hashPassword(password: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt.buffer)}$${toHex(await pbkdf2(password, salt, PBKDF2_ITERATIONS))}`;
+}
+
+const fromHex = (h: string) => Uint8Array.from(h.match(/../g) ?? [], (b) => parseInt(b, 16));
+
+// Unknown accounts still pay for one hash, so timing doesn't reveal which usernames exist.
+const DUMMY_HASH = `pbkdf2$${PBKDF2_ITERATIONS}$${"00".repeat(16)}$${"00".repeat(32)}`;
+
+async function checkPassword(password: string, stored: string) {
+  const [kind, iter, salt, hash] = stored.split("$");
+  if (kind !== "pbkdf2" || !iter || !salt || !hash) return false;
+  const got = await pbkdf2(password, fromHex(salt), Number(iter));
+  const want = fromHex(hash);
+  return got.byteLength === want.byteLength && crypto.subtle.timingSafeEqual(got, want);
+}
+
+async function tooManyFailures(env: Bindings, ip: string) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_failures WHERE ip = ? AND at > ?").bind(ip, now() - 15 * 60_000).first<{ n: number }>();
+  return (r?.n ?? 0) >= MAX_FAILURES;
+}
+
+async function recordFailure(env: Bindings, ip: string) {
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO login_failures (ip, at) VALUES (?, ?)").bind(ip, now()),
+    env.DB.prepare("DELETE FROM login_failures WHERE at < ?").bind(now() - 86400_000),
+  ]);
+}
+
+const signupError = (c: Context<AppEnv>, code: string, next: string) =>
+  c.redirect(`/login?mode=signup&error=${code}&next=${encodeURIComponent(next)}`);
+
+auth.post("/auth/signup", async (c) => {
+  if (!signInMethods(c.env).accounts) throw notFound();
+  const form = await c.req.formData();
+  const next = safeNext(form.get("next"));
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  const handle = String(form.get("handle") ?? "").trim().toLowerCase();
+  const email = String(form.get("email") ?? "").trim().toLowerCase() || null;
+  const password = String(form.get("password") ?? "");
+
+  if (!validHandle(handle)) return signupError(c, "handle", next);
+  if (email && (!EMAIL_RE.test(email) || email.length > 254)) return signupError(c, "email", next);
+  if (password.length < MIN_PASSWORD || password.length > 200) return signupError(c, "short-password", next);
+  const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM signups WHERE ip = ? AND at > ?").bind(ip, now() - 3600_000).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= MAX_SIGNUPS) throw new HttpError(429, "Too many new accounts from here. Try again in an hour.");
+  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE handle = ?").bind(handle).first()) return signupError(c, "handle-taken", next);
+  if (email && (await c.env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first())) return signupError(c, "email-taken", next);
+
+  const id = rid("u");
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO users (id, handle, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, handle, handle, email, await hashPassword(password), now()),
+    c.env.DB.prepare("INSERT INTO signups (ip, at) VALUES (?, ?)").bind(ip, now()),
+    c.env.DB.prepare("DELETE FROM signups WHERE at < ?").bind(now() - 86400_000),
+  ]);
+  await createSession(c, id);
+  return c.redirect(next);
+});
+
+auth.post("/auth/signin", async (c) => {
+  if (!signInMethods(c.env).accounts) throw notFound();
+  const form = await c.req.formData();
+  const next = safeNext(form.get("next"));
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  if (await tooManyFailures(c.env, ip)) throw new HttpError(429, "Too many wrong passwords. Wait 15 minutes and try again.");
+
+  // Either the username or the email works.
+  const login = String(form.get("login") ?? "").trim().toLowerCase();
+  const user = login
+    ? await c.env.DB.prepare(`SELECT id, password_hash FROM users WHERE ${login.includes("@") ? "email" : "handle"} = ?`).bind(login).first<{ id: string; password_hash: string | null }>()
+    : null;
+  const ok = await checkPassword(String(form.get("password") ?? ""), user?.password_hash ?? DUMMY_HASH);
+  if (!user?.password_hash || !ok) {
+    await recordFailure(c.env, ip);
+    return c.redirect(`/login?error=signin&next=${encodeURIComponent(next)}`);
+  }
+  await c.env.DB.prepare("DELETE FROM login_failures WHERE ip = ?").bind(ip).run();
+  await createSession(c, user.id);
   return c.redirect(next);
 });
 

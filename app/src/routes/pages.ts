@@ -84,7 +84,7 @@ function featureArt(kind: string) {
 
 pages.get("/", async (c) => {
   const recent = await gallery(c, "p.visibility = 'public' AND p.version_count > 0", [], 8);
-  const brand = c.env.BRAND_NAME || "Retakes";
+  const brand = "Retakes";
   const origin = new URL(c.req.url).origin;
   const features: [string, string, string, string][] = [
     ["versions", "history", "Every take saved, with its prompt", "Each time your agent renders, the source, the video and the words you asked for become one version."],
@@ -199,7 +199,7 @@ pages.post("/billing/checkout", (c) => {
 
 pages.get("/docs", (c) => {
   const origin = new URL(c.req.url).origin;
-  const brand = c.env.BRAND_NAME;
+  const brand = "Retakes";
   const remoteFlagStr = remoteFlag(origin);
   const how: Record<string, string> = { "claude-code": "Skill", codex: "Skill" };
   const sections: DocSection[] = [
@@ -332,8 +332,12 @@ pages.get("/terms", (c) =>
 // ── Login and CLI device approval ────────────────────────────────────────────
 const LOGIN_ERRORS: Record<string, string> = {
   password: "That password isn't right.",
-  handle: "Pick a handle: letters, numbers and dashes, up to 39 characters.",
-  "handle-taken": "That handle is taken. Pick another.",
+  signin: "That username, email or password isn't right.",
+  handle: "Pick a username: letters, numbers and dashes, up to 39 characters.",
+  "handle-taken": "That username is taken. Pick another.",
+  email: "That email address doesn't look right.",
+  "email-taken": "That email already has an account. Sign in instead.",
+  "short-password": "Use a password of at least 8 characters.",
   "not-invited": "This server is private. Ask its owner to add your Google email to ALLOWED_EMAILS.",
   cancelled: "Sign-in was cancelled.",
 };
@@ -342,22 +346,44 @@ const GOOGLE_G = raw(`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidde
 
 pages.get("/login", async (c) => {
   const next = c.req.query("next") ?? "/";
+  const q = `next=${encodeURIComponent(next)}`;
   const m = signInMethods(c.env);
   const firstRun = m.password && !(await ownerExists(c.env));
+  const signup = m.accounts && c.req.query("mode") === "signup";
   const err = LOGIN_ERRORS[c.req.query("error") ?? ""];
-  const brand = c.env.BRAND_NAME;
-  const none = !m.google && !m.password && !m.dev;
+  const none = !m.google && !m.password && !m.accounts && !m.dev;
+  const title = firstRun ? "Set up Retakes" : signup ? "Create your account" : "Sign in";
+  const handleInput = (label: string, focus: boolean) =>
+    html`<label>${label}<input name="handle" required autocomplete="username" maxlength="39" pattern="[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,37}[A-Za-z0-9])?" title="Letters, numbers and dashes" placeholder="e.g. simon" ${focus ? "autofocus" : ""}></label>`;
   return page(c, {
-    title: firstRun ? `Set up ${brand}` : "Sign in",
+    title,
     body: html`<div class="login">
-      <h1>${firstRun ? `Set up ${brand}` : "Sign in"}</h1>
+      <h1>${title}</h1>
       ${firstRun ? html`<p class="muted">You're the first one here. Pick the handle for your project URLs and enter the owner password you set when you deployed.</p>` : ""}
+      ${signup ? html`<p class="muted">Your username is in your project URLs, like <code>/you/launch-ad</code>.</p>` : ""}
       ${err ? html`<p class="login-err">${err}</p>` : ""}
-      ${m.google ? html`<a class="btn ghost block google" href="/auth/google?next=${encodeURIComponent(next)}">${GOOGLE_G} Continue with Google</a>` : ""}
-      ${m.google && m.password ? html`<div class="login-or"><span>or</span></div>` : ""}
+      ${m.google ? html`<a class="btn ghost block google" href="/auth/google?${q}">${GOOGLE_G} Continue with Google</a>` : ""}
+      ${m.google && (m.password || m.accounts) ? html`<div class="login-or"><span>or</span></div>` : ""}
+      ${m.accounts && signup
+        ? html`<form class="login-form" method="post" action="/auth/signup"><input type="hidden" name="next" value="${next}">
+            ${handleInput("Username", !m.google)}
+            <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Optional, for account recovery"></label>
+            <label>Password<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="At least 8 characters"></label>
+            <button class="btn block">Create account</button>
+            <p class="login-alt">Already have an account? <a href="/login?${q}">Sign in</a></p>
+          </form>`
+        : ""}
+      ${m.accounts && !signup
+        ? html`<form class="login-form" method="post" action="/auth/signin"><input type="hidden" name="next" value="${next}">
+            <label>Username or email<input name="login" required autocomplete="username" ${m.google ? "" : "autofocus"}></label>
+            <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+            <button class="btn block">Sign in</button>
+            <p class="login-alt">New here? <a href="/login?mode=signup&${q}">Create an account</a></p>
+          </form>`
+        : ""}
       ${m.password
         ? html`<form class="login-form" method="post" action="/auth/password"><input type="hidden" name="next" value="${next}">
-            ${firstRun ? html`<label>Handle<input name="handle" required autocomplete="username" pattern="[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,37}[A-Za-z0-9])?" placeholder="e.g. simon" autofocus></label>` : ""}
+            ${firstRun ? handleInput("Handle", true) : ""}
             <label>${firstRun ? "Owner password" : "Password"}<input name="password" type="password" required autocomplete="current-password" ${firstRun ? "" : "autofocus"}></label>
             <button class="btn block">${firstRun ? "Create my account" : "Sign in"}</button>
           </form>`
@@ -366,10 +392,7 @@ pages.get("/login", async (c) => {
         ? html`<form class="devlogin" method="post" action="/auth/dev"><input type="hidden" name="next" value="${next}">
             <label>Dev login (local only)<input name="handle" placeholder="handle" required pattern="[A-Za-z0-9\\-]+"></label><button class="btn ghost">Log in</button></form>`
         : ""}
-      ${none && !isSelfHosted(c.env)
-        ? html`<div class="notice"><b>Sign-in opens shortly.</b><p>Accounts aren't open yet. Check back soon.</p></div>`
-        : ""}
-      ${none && isSelfHosted(c.env)
+      ${none
         ? html`<div class="notice"><b>No sign-in is set up on this server yet.</b>
             <p>Add an <code>OWNER_PASSWORD</code> secret in the Cloudflare dashboard (Workers &amp; Pages → your Worker → Settings → Variables and secrets), then reload this page. <a href="/docs#self-host">Self-hosting guide</a></p></div>`
         : ""}
@@ -482,7 +505,7 @@ pages.get("/:handle", async (c) => {
       ${grid(
         list,
         mine
-          ? html`<div class="empty-start"><h3>No videos yet</h3><p class="muted">Copy the prompt, paste it into your agent, and tell it what to make. New projects are private.</p>${copyPromptButton(origin, c.env.BRAND_NAME || "Retakes")}</div>`
+          ? html`<div class="empty-start"><h3>No videos yet</h3><p class="muted">Copy the prompt, paste it into your agent, and tell it what to make. New projects are private.</p>${copyPromptButton(origin, "Retakes")}</div>`
           : "No public projects yet.",
         mine,
       )}`,

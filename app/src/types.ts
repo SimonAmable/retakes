@@ -2,7 +2,6 @@ export type Bindings = {
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
-  BRAND_NAME: string;
   SELF_HOSTED: string;
   DEV_LOGIN?: string;
   OPERATOR_NAME?: string;

@@ -402,7 +402,7 @@ form { margin: 0; }
 
 /* compare */
 .cpick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-select, input[type="text"], input:not([type]), input[type="password"] { background: var(--bg2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font: 14px Inter, sans-serif; max-width: 100%; }
+select, input[type="text"], input:not([type]), input[type="password"], input[type="email"] { background: var(--bg2); color: var(--text); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; font: 14px Inter, sans-serif; max-width: 100%; }
 .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 9px; overflow: hidden; }
 .seg button { background: none; border: 0; color: var(--muted); padding: 8px 12px; font: 500 13px Inter, sans-serif; cursor: pointer; }
 .seg button.on { background: var(--bg3); color: var(--text); }
@@ -619,3 +619,4 @@ h1, .hero h1 { font-family: "Fraunces", Georgia, serif; font-weight: 600; letter
 .login-form input { width: 100%; }
 .login .notice { margin-top: 18px; }
 .login .notice p { margin: 6px 0 0; line-height: 1.6; color: var(--muted); }
+.login-alt { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--muted); }

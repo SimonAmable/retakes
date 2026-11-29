@@ -17,7 +17,6 @@
     { "binding": "BUCKET", "bucket_name": "retakes-media" }
   ],
   "vars": {
-    "BRAND_NAME": "Retakes",
     // "1" = self-hosted: no plans or billing, unlimited storage, invite-only Google sign-in.
     "SELF_HOSTED": "1"
   },
@@ -37,13 +36,14 @@
         { "binding": "BUCKET", "bucket_name": "retakes-hosted-media" }
       ],
       "vars": {
-        "BRAND_NAME": "Retakes",
         "SELF_HOSTED": "0",
+        // Public; the matching secret is set with `wrangler secret put GOOGLE_CLIENT_SECRET --env hosted`.
+        "GOOGLE_CLIENT_ID": "913847406467-gvcje1fggjla3p4g04nck9lq00a918tn.apps.googleusercontent.com",
         "OPERATOR_NAME": "Simon Amable",
         "CONTACT_EMAIL": "simonamable@gmail.com",
         "LEGAL_JURISDICTION": "Canada"
       }
-      // Secrets (wrangler secret put --env hosted): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+      // Secret (wrangler secret put --env hosted): GOOGLE_CLIENT_SECRET
     }
   }
 }

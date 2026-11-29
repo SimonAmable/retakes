@@ -26,9 +26,6 @@
       "SELF_HOSTED": {
         "description": "Leave as `1` for your own copy: no plans or billing and no storage limits."
       },
-      "BRAND_NAME": {
-        "description": "The name shown in the header and page titles."
-      },
       "DB": {
         "description": "Stores projects, versions and comments. Video files go in the bucket."
       },
