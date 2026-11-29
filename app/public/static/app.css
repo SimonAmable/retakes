@@ -620,3 +620,13 @@ h1, .hero h1 { font-family: "Fraunces", Georgia, serif; font-weight: 600; letter
 .login .notice { margin-top: 18px; }
 .login .notice p { margin: 6px 0 0; line-height: 1.6; color: var(--muted); }
 .login-alt { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+.top .gh { display: inline-flex; align-items: center; color: var(--muted); padding: 6px; margin-right: 4px; border-radius: 8px; }
+.top .gh:hover { color: var(--text); background: var(--bg2); }
+.plan h3 .chip.soon { font-size: 11px; vertical-align: middle; margin-left: 6px; }
+.danger-zone { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.danger-zone summary { cursor: pointer; color: var(--muted); }
+.danger-zone summary:hover { color: var(--danger); }
+.danger-zone form { display: grid; gap: 10px; margin-top: 10px; }
+.danger-zone p { margin: 0; line-height: 1.5; }
+.danger-zone label { display: grid; gap: 6px; color: var(--muted); }
+.danger-panel { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }

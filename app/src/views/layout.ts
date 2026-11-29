@@ -20,7 +20,23 @@ export type PageOpts = {
   wide?: boolean;
   crumbs?: Crumb[];
   origin?: string;
+  // Link previews and indexing.
+  image?: string; // absolute or root-relative; defaults to the site card
+  video?: { url: string; width?: number | null; height?: number | null };
+  ogType?: string;
+  noindex?: boolean;
+  jsonLd?: object;
+  markdown?: string; // a Markdown version of this page, for agents
+  canonicalPath?: string;
 };
+
+export const REPO_URL = "https://github.com/SimonAmable/retakes";
+export const SITE_DESCRIPTION =
+  "Version control for AI-made video. Every render your agent makes is saved with its source and prompt. Compare cuts, pin notes to frames, and your agent pulls the fix list.";
+
+const GITHUB = raw(`<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`);
+
+const abs = (origin: string, u: string) => (u.startsWith("http") ? u : origin + u);
 
 const LOGO = raw(`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1.5" y="3.5" width="21" height="17" rx="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.6v6.8l5.6-3.4z" fill="currentColor"/><path d="M5 3.5v17M19 3.5v17" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1.6 2.2" opacity=".55"/></svg>`);
 
@@ -64,14 +80,36 @@ export function installPrompt(origin: string, brand = "Retakes") {
 export function layout(o: PageOpts) {
   const brand = "Retakes";
   const title = o.title ? `${o.title} · ${brand}` : `${brand}: version control for agent-made video`;
-  const prompt = installPrompt(o.origin ?? DEFAULT_REMOTE, brand);
+  const origin = o.origin ?? DEFAULT_REMOTE;
+  const prompt = installPrompt(origin, brand);
+  const desc = o.description ?? SITE_DESCRIPTION;
+  const image = abs(origin, o.image ?? "/static/og.jpg");
+  const url = o.canonicalPath ? origin + o.canonicalPath : null;
   return html`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${o.description ?? "Every render your agent makes, with the prompt behind it. Compare cuts, mark the frame that's wrong, and your agent pulls the fix list."}">
+<meta name="description" content="${desc}">
+${o.noindex ? html`<meta name="robots" content="noindex">` : ""}
+${url ? html`<link rel="canonical" href="${url}">` : ""}
+<meta property="og:site_name" content="${brand}">
+<meta property="og:type" content="${o.ogType ?? "website"}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+${url ? html`<meta property="og:url" content="${url}">` : ""}
+<meta property="og:image" content="${image}">
+${o.video
+  ? html`<meta property="og:video" content="${abs(origin, o.video.url)}"><meta property="og:video:type" content="video/mp4">${o.video.width ? html`<meta property="og:video:width" content="${String(o.video.width)}"><meta property="og:video:height" content="${String(o.video.height ?? "")}">` : ""}`
+  : ""}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${desc}">
+<meta name="twitter:image" content="${image}">
+${o.markdown ? html`<link rel="alternate" type="text/markdown" href="${o.markdown}">` : ""}
+<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt">
+${o.jsonLd ? raw(`<script type="application/ld+json">${JSON.stringify(o.jsonLd).replace(/</g, "\\u003c")}</script>`) : ""}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -85,6 +123,7 @@ export function layout(o: PageOpts) {
       ? html`<nav class="tcrumbs" aria-label="Breadcrumb">${o.crumbs.map((c) => html`<span class="sep">/</span>${c.href ? html`<a href="${c.href}">${c.label}</a>` : html`<span>${c.label}</span>`}`)}</nav>`
       : html`<nav class="nav"><a href="/explore">Explore</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs">Docs</a></nav>`}
     <span class="grow"></span>
+    <a class="gh" href="${REPO_URL}" title="Source on GitHub" aria-label="Source on GitHub">${GITHUB}</a>
     <div class="me">
       ${o.user
         ? html`<a class="me-link" href="/${o.user.handle}" title="Your projects">${avatar(o.user.handle, o.user.avatar_url, 26)}<span>@${o.user.handle}</span></a>
@@ -97,7 +136,7 @@ export function layout(o: PageOpts) {
 <footer class="foot"><div class="wrap foot-in">
   <span class="foot-brand">${LOGO} ${brand} is source available, free for personal use.</span>
   <span class="grow"></span>
-  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a>${isSelfHosted(o.env) && !o.env.OPERATOR_NAME ? "" : html`<a href="/privacy">Privacy</a><a href="/terms">Terms</a>`}
+  <a href="/explore">Explore</a><a href="/docs">Docs</a>${isSelfHosted(o.env) ? "" : html`<a href="/pricing">Pricing</a>`}<a href="/docs#self-host">Self-host</a><a href="${REPO_URL}">GitHub</a>${isSelfHosted(o.env) && !o.env.OPERATOR_NAME ? "" : html`<a href="/privacy">Privacy</a><a href="/terms">Terms</a>`}
 </div></footer>
 ${startModal(prompt)}
 <script type="module" src="/static/app.js"></script>

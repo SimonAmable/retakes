@@ -7,6 +7,7 @@ import { layout } from "./views/layout";
 import { api, media } from "./routes/api";
 import { auth } from "./routes/auth";
 import { pages } from "./routes/pages";
+import { agentFiles } from "./routes/agents";
 
 const app = new Hono<AppEnv>();
 
@@ -19,6 +20,7 @@ app.use("*", loadUser);
 
 app.route("/api", api);
 app.route("/media", media);
+app.route("/", agentFiles);
 app.route("/", auth);
 app.route("/", pages);
 

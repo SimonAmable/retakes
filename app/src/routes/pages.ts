@@ -1,11 +1,13 @@
 import { Hono, type Context } from "hono";
+import { htmlToMarkdown, wantsMarkdown } from "../lib/markdown";
+import { llmsTxt } from "./agents";
 import type { AppEnv, ProjectRow, VersionRow } from "../types";
 import { html, jsonScript, raw } from "../lib/html";
-import { createToken, requireUser } from "../lib/auth";
+import { createToken, destroySession, requireUser } from "../lib/auth";
 import { PLANS, planFor, isSelfHosted } from "../lib/plans";
-import { canWrite, forkProject, projectByHandle, readManifest, readable, versionByNumber, versionJson, versionsOf, timelineOf } from "../lib/data";
+import { canWrite, deleteAccount, deleteProject, forkProject, projectByHandle, readManifest, readable, versionByNumber, versionJson, versionsOf, timelineOf } from "../lib/data";
 import { commentsFor, diffManifests } from "./api";
-import { agentChip, avatar, codeBlock, copyPromptButton, copyPromptPill, engineLabel, grid, icon, installPrompt, layout, shader, versionItem, visibilityChip } from "../views/layout";
+import { REPO_URL, SITE_DESCRIPTION, agentChip, avatar, codeBlock, copyPromptButton, copyPromptPill, engineLabel, grid, icon, installPrompt, layout, shader, versionItem, visibilityChip } from "../views/layout";
 import { AGENTS, agentMark, agentRow } from "../views/agents";
 import { docShell, steps, type DocSection } from "../views/docshell";
 import { operator, privacyPage, termsPage } from "../views/legal";
@@ -83,6 +85,8 @@ function featureArt(kind: string) {
 }
 
 pages.get("/", async (c) => {
+  c.header("vary", "accept");
+  if (wantsMarkdown(c.req.header("accept"))) return c.body(llmsTxt(new URL(c.req.url).origin), 200, { "content-type": "text/markdown; charset=utf-8" });
   const recent = await gallery(c, "p.visibility = 'public' AND p.version_count > 0", [], 8);
   const brand = "Retakes";
   const origin = new URL(c.req.url).origin;
@@ -96,6 +100,20 @@ pages.get("/", async (c) => {
   ];
   return page(c, {
     page: "home",
+    canonicalPath: "/",
+    markdown: "/llms.txt",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "Retakes",
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "macOS, Windows, Linux (Node.js 20+)",
+      description: SITE_DESCRIPTION,
+      url: new URL(c.req.url).origin + "/",
+      downloadUrl: "https://www.npmjs.com/package/retakes-cli",
+      codeRepository: REPO_URL,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
     body: html`
 <section class="hero">
   <a class="pill" href="/docs">${icon("sparkle", 13)} Free for personal use · works with any video engine</a>
@@ -150,6 +168,8 @@ pages.get("/explore", async (c) => {
   return page(c, {
     title: "Explore",
     page: "explore",
+    canonicalPath: "/explore",
+    description: "Public AI-made videos on Retakes, with every version, its source and the prompt behind it. Fork one as-is, or remix it into your own.",
     body: html`<div class="page-h"><h1>Explore</h1><p class="lede">Videos people chose to share. Fork one as-is, or remix it into your own.</p></div>
       <div class="tabs">${tab(null, "All")}${tab("hyperframes", "HyperFrames")}${tab("remotion", "Remotion")}${tab("generic", "Other")}</div>
       ${grid(list, "No public projects here yet.")}
@@ -165,19 +185,21 @@ pages.get("/pricing", (c) => {
     const p = PLANS[id];
     const current = user && planFor(c.env, user).id === id;
     return html`<div class="plan${id === "pro" ? " hi" : ""}">
-      <h3>${p.label}</h3>
+      <h3>${p.label}${id === "pro" ? html` <span class="chip soon">Soon</span>` : ""}</h3>
       <div class="price">${p.priceMonthly ? html`$${p.priceMonthly}<small>/month</small>` : "Free"}</div>
       <ul>${p.points.map((x) => html`<li>${x}</li>`)}</ul>
       ${current
         ? html`<span class="btn ghost block disabled">Your plan</span>`
         : id === "pro"
-          ? html`<form method="post" action="/billing/checkout"><button class="btn block">Upgrade to Pro</button></form>`
+          ? html`<span class="btn block disabled" title="Paid plans open soon. Everything in Free works today.">Coming soon</span>`
           : html`<a class="btn ghost block" href="/login">Start free</a>`}
     </div>`;
   };
   return page(c, {
     title: "Pricing",
     page: "pricing",
+    canonicalPath: "/pricing",
+    description: "Retakes is free for personal use, with private projects on every plan. Self-host it on your own Cloudflare account for no limits.",
     body: html`<div class="center-h"><h1>Pricing</h1><p class="lede">Source is tiny and every version can be re-rendered, so the free tier is generous. Projects are private on every plan. You pay for room, and for keeping every full-quality render.</p></div>
       <div class="plans">${card("free")}${card("pro")}
         <div class="plan"><h3>Self-hosted</h3><div class="price">Your Cloudflare bill</div><ul>${PLANS.selfhost.points.map((x) => html`<li>${x}</li>`)}</ul><a class="btn ghost block" href="/docs#self-host">Deploy your own</a></div>
@@ -197,7 +219,7 @@ pages.post("/billing/checkout", (c) => {
   );
 });
 
-pages.get("/docs", (c) => {
+const docsRoute = (c: Context<AppEnv>) => {
   const origin = new URL(c.req.url).origin;
   const brand = "Retakes";
   const remoteFlagStr = remoteFlag(origin);
@@ -305,10 +327,25 @@ ${steps([
 <p class="muted">Settings live in the Cloudflare dashboard under your Worker → <b>Settings</b> → <b>Variables and secrets</b>. To publish privacy and terms pages for other people, set <code>OPERATOR_NAME</code>, <code>CONTACT_EMAIL</code> and <code>LEGAL_JURISDICTION</code>.</p>`,
     },
   ];
+  // Agents get the same docs as Markdown: /docs.md, or /docs with Accept: text/markdown.
+  if (c.req.path === "/docs.md" || wantsMarkdown(c.req.header("accept"))) {
+    const md = [
+      `# ${brand} docs`,
+      `${brand} keeps every version of a video your agent makes: the source, the render and the prompt. It works with any engine; HyperFrames and Remotion get extra smarts.`,
+      "The fastest start is to paste this prompt into your coding agent:",
+      "```\n" + installPrompt(origin, brand) + "\n```",
+      ...sections.map((s) => `## ${s.title}\n\n${htmlToMarkdown(s.body.value, origin)}`),
+    ].join("\n\n");
+    return c.body(md + "\n", 200, { "content-type": "text/markdown; charset=utf-8", vary: "accept" });
+  }
+  c.header("vary", "accept");
   return page(c, {
     title: "Docs",
     page: "docs",
     wide: true,
+    canonicalPath: "/docs",
+    markdown: "/docs.md",
+    description: "How to use Retakes: install the retake CLI, save and push every render from Claude Code, Codex or any agent, compare versions, pull frame comments, fork, remix and self-host.",
     body: docShell({
       kicker: "Docs",
       title: `${brand} docs`,
@@ -319,14 +356,16 @@ ${steps([
       aside: html`<div class="dtoc-cta"><p>Start in one paste</p>${copyPromptButton(origin, brand, "Copy prompt", "btn sm")}</div>`,
     }),
   });
-});
+};
+pages.get("/docs", docsRoute);
+pages.get("/docs.md", docsRoute);
 
 pages.get("/privacy", (c) =>
-  page(c, { title: "Privacy policy", page: "legal", wide: true, body: privacyPage(operator(c.env)) }),
+  page(c, { title: "Privacy policy", page: "legal", canonicalPath: "/privacy", wide: true, body: privacyPage(operator(c.env)) }),
 );
 
 pages.get("/terms", (c) =>
-  page(c, { title: "Terms of service", page: "legal", wide: true, body: termsPage(operator(c.env)) }),
+  page(c, { title: "Terms of service", page: "legal", canonicalPath: "/terms", wide: true, body: termsPage(operator(c.env)) }),
 );
 
 // ── Login and CLI device approval ────────────────────────────────────────────
@@ -357,6 +396,7 @@ pages.get("/login", async (c) => {
     html`<label>${label}<input name="handle" required autocomplete="username" maxlength="39" pattern="[A-Za-z0-9](?:[A-Za-z0-9\\-]{0,37}[A-Za-z0-9])?" title="Letters, numbers and dashes" placeholder="e.g. simon" ${focus ? "autofocus" : ""}></label>`;
   return page(c, {
     title,
+    noindex: true,
     body: html`<div class="login">
       <h1>${title}</h1>
       ${firstRun ? html`<p class="muted">You're the first one here. Pick the handle for your project URLs and enter the owner password you set when you deployed.</p>` : ""}
@@ -407,6 +447,7 @@ pages.get("/device", async (c) => {
   const row = code ? await c.env.DB.prepare("SELECT * FROM device_codes WHERE user_code = ? AND expires_at > ?").bind(code, now()).first<{ label: string | null; user_id: string | null }>() : null;
   return page(c, {
     title: "Connect the CLI",
+    noindex: true,
     body: html`<div class="narrow center-h">
       <h1>Connect the CLI</h1>
       ${!row
@@ -446,6 +487,7 @@ pages.get("/settings", async (c) => {
   return page(c, {
     title: "Settings",
     page: "settings",
+    noindex: true,
     body: html`<div class="narrow">
       <h1>Settings</h1>
       <section class="panel">
@@ -466,8 +508,25 @@ pages.get("/settings", async (c) => {
         )}</ul>
       </section>
       <section class="panel"><form method="post" action="/logout"><button class="btn ghost sm">Log out</button></form></section>
+      <section class="panel danger-panel">
+        <h2>Delete account</h2>
+        <p class="muted">Deletes your account, every project and version, your comments and your CLI tokens. Forks other people made of your public projects keep working. This can't be undone.</p>
+        <form class="inline" method="post" action="/settings/delete" data-confirm="Delete your account and everything in it? This can't be undone.">
+          <input name="confirm" required autocomplete="off" placeholder="type ${user.handle} to confirm" aria-label="Type your handle to confirm">
+          <button class="btn sm danger">Delete my account</button>
+        </form>
+      </section>
     </div>`,
   });
+});
+
+pages.post("/settings/delete", async (c) => {
+  const user = requireUser(c);
+  const form = await c.req.formData();
+  if (String(form.get("confirm") ?? "").trim().toLowerCase() !== user.handle.toLowerCase()) throw new HttpError(400, "Type your handle exactly to delete your account.");
+  await destroySession(c);
+  await deleteAccount(c.env, user.id);
+  return c.redirect("/");
 });
 
 pages.post("/settings/tokens", async (c) => {
@@ -500,6 +559,9 @@ pages.get("/:handle", async (c) => {
   const origin = new URL(c.req.url).origin;
   return page(c, {
     title: `@${owner.handle}`,
+    canonicalPath: `/${owner.handle}`,
+    description: `Videos by @${owner.handle} on Retakes, with every version and the prompt behind it.`,
+    noindex: !list.some((x) => x.visibility === "public"),
     body: html`<div class="profile">${avatar(owner.handle, owner.avatar_url, 64)}<div><h1>${owner.name ?? owner.handle}</h1><p class="muted">@${owner.handle} · joined ${ago(owner.created_at)}</p></div></div>
       ${mine && nPrivate ? html`<p class="muted own-note">${icon("lock", 13)} Projects with a lock are private: only you can see them.</p>` : ""}
       ${grid(
@@ -530,6 +592,21 @@ function mediaUrls(v: VersionRow) {
     best: v.render_hash || v.preview_hash ? `/media/${v.id}/best` : null,
     preview: v.preview_hash ? `/media/${v.id}/preview` : null,
     poster: v.poster_hash ? `/media/${v.id}/poster` : null,
+  };
+}
+
+// Link previews for a version: its poster as the image and its render as an inline video.
+function versionMeta(p: ProjectRow, v: VersionRow, latest: number | null) {
+  const m = mediaUrls(v);
+  const isPublic = p.visibility === "public";
+  const about = v.message ? `v${v.number}: ${v.message}` : `Version ${v.number}`;
+  return {
+    noindex: !isPublic,
+    canonicalPath: `/${p.handle}/${p.slug}${v.number === latest ? "" : `/v/${v.number}`}`,
+    description: `${about}. ${p.description ?? `A video by @${p.handle}`}, versioned with Retakes: every render, its source and the prompt behind it.`,
+    ogType: m.best && isPublic ? "video.other" : "website",
+    image: isPublic && m.poster ? m.poster : undefined,
+    video: isPublic && m.best ? { url: m.best, width: v.width, height: v.height } : undefined,
   };
 }
 
@@ -570,6 +647,14 @@ async function versionPage(c: Context<AppEnv>, p: ProjectRow, versions: VersionR
       ${src ? html`<p class="pfrom">${icon("fork", 13)} ${p.fork_kind === "remix" ? "Remixed from" : "Forked from"} ${src.visibility === "public" ? html`<a href="/${src.handle}/${src.slug}/v/${src.number}">@${src.handle}/${src.slug} v${src.number}</a>` : "a private project"}</p>` : ""}
       <div class="pstats"><span><b>${p.version_count}</b> version${p.version_count === 1 ? "" : "s"}</span><span><b>${p.fork_count}</b> fork${p.fork_count === 1 ? "" : "s"}</span><span><b>${p.remix_count}</b> remix${p.remix_count === 1 ? "" : "es"}</span></div>
       ${owner ? html`<div class="pvis">${visForm}<p class="muted">${p.visibility === "private" ? "Only you can see this project." : "Anyone with the link can watch, fork and remix it."}</p></div>` : ""}
+      ${owner
+        ? html`<details class="danger-zone"><summary>Delete project</summary>
+            <form method="post" action="${base}/delete" data-confirm="Delete ${p.slug} and all its versions, files and comments? This can't be undone.">
+              <p class="muted">Deletes every version, file and comment. Forks other people made keep working. This can't be undone.</p>
+              <label><span>Type <b>${p.slug}</b> to confirm</span><input name="confirm" required autocomplete="off"></label>
+              <button class="btn sm danger">Delete forever</button>
+            </form></details>`
+        : ""}
     </div>
     ${v ? html`<button class="srow" type="button" data-tab="t-files">${icon("file", 15)} Files <span class="grow"></span><small>${v.file_count}</small></button>` : ""}
     <div class="sh">Versions</div>
@@ -583,6 +668,7 @@ async function versionPage(c: Context<AppEnv>, p: ProjectRow, versions: VersionR
       page: "version",
       wide: true,
       crumbs,
+      noindex: true,
       body: html`<div class="proj">${side}<div class="pmain"><div class="stage empty"><div><p>No versions pushed yet.</p>${codeBlock('retake save -m "first cut" && retake push')}</div></div></div></div>`,
     });
 
@@ -615,7 +701,7 @@ async function versionPage(c: Context<AppEnv>, p: ProjectRow, versions: VersionR
     page: "version",
     wide: true,
     crumbs,
-    description: v.message ?? undefined,
+    ...versionMeta(p, v, latest),
     body: html`<div class="proj">
 ${side}
 <div class="pmain">
@@ -723,6 +809,7 @@ pages.get("/:handle/:slug/compare", async (c) => {
   return page(c, {
     title: `${p.title}: v${a.number} vs v${b.number}`,
     page: "compare",
+    noindex: true,
     wide: true,
     crumbs: [{ label: `@${p.handle}`, href: `/${p.handle}` }, { label: p.slug, href: base }, { label: "compare" }],
     body: html`<div class="page-h"><h1>${p.title}</h1></div>
@@ -748,6 +835,16 @@ pages.post("/:handle/:slug/fork", async (c) => {
   if (!v) throw notFound();
   const p = await forkProject(c.env, user, src, v);
   return c.redirect(`/${p.handle}/${p.slug}`);
+});
+
+pages.post("/:handle/:slug/delete", async (c) => {
+  const user = requireUser(c);
+  const p = await loadProject(c);
+  if (!canWrite(p, user)) throw new HttpError(403, "Not your project.");
+  const form = await c.req.formData();
+  if (String(form.get("confirm") ?? "").trim().toLowerCase() !== p.slug.toLowerCase()) throw new HttpError(400, "Type the project name exactly to delete it.");
+  await deleteProject(c.env, p);
+  return c.redirect(`/${p.handle}`);
 });
 
 pages.post("/:handle/:slug/visibility", async (c) => {

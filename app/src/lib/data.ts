@@ -226,3 +226,73 @@ export async function forkProject(env: Bindings, user: User, src: ProjectRow, v:
 export function serveError(c: Context<AppEnv>, status: number, message: string) {
   return c.json({ error: message }, status as 400);
 }
+
+// ── Deleting ─────────────────────────────────────────────────────────────────
+const marks = (n: number) => Array(n).fill("?").join(",");
+
+// Remove stored files that no version reads any more, and give their size back to the uploader.
+async function freeUnused(env: Bindings, keys: string[]) {
+  for (const part of chunk(keys, 90)) {
+    const r = await env.DB.prepare(
+      `SELECT r2_key, owner_id, size FROM blobs WHERE r2_key IN (${marks(part.length)})
+       AND NOT EXISTS (SELECT 1 FROM version_blobs vb WHERE vb.r2_key = blobs.r2_key)`,
+    )
+      .bind(...part)
+      .all<{ r2_key: string; owner_id: string; size: number }>();
+    if (!r.results.length) continue;
+    await env.BUCKET.delete(r.results.map((b) => b.r2_key));
+    await env.DB.batch(
+      r.results.flatMap((b) => [
+        env.DB.prepare("DELETE FROM blobs WHERE r2_key = ?").bind(b.r2_key),
+        env.DB.prepare("UPDATE users SET storage_bytes = MAX(0, storage_bytes - ?) WHERE id = ?").bind(b.size, b.owner_id),
+      ]),
+    );
+  }
+}
+
+// Delete a project, its versions and comments. Files a fork still uses are kept until nothing does.
+export async function deleteProject(env: Bindings, p: Pick<ProjectRow, "id" | "forked_from_version_id" | "fork_kind">) {
+  const vids = (await env.DB.prepare("SELECT id FROM versions WHERE project_id = ?").bind(p.id).all<{ id: string }>()).results.map((v) => v.id);
+  const keys = new Set<string>();
+  for (const part of chunk(vids, 90)) {
+    const r = await env.DB.prepare(`SELECT DISTINCT r2_key FROM version_blobs WHERE version_id IN (${marks(part.length)})`)
+      .bind(...part)
+      .all<{ r2_key: string }>();
+    for (const x of r.results) keys.add(x.r2_key);
+    await env.DB.prepare(`DELETE FROM version_blobs WHERE version_id IN (${marks(part.length)})`).bind(...part).run();
+  }
+  const stmts = [
+    env.DB.prepare("DELETE FROM comments WHERE project_id = ?").bind(p.id),
+    env.DB.prepare("DELETE FROM versions WHERE project_id = ?").bind(p.id),
+    env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(p.id),
+  ];
+  if (p.forked_from_version_id) {
+    const col = p.fork_kind === "remix" ? "remix_count" : "fork_count";
+    stmts.push(
+      env.DB.prepare(`UPDATE projects SET ${col} = MAX(0, ${col} - 1) WHERE id = (SELECT project_id FROM versions WHERE id = ?)`).bind(
+        p.forked_from_version_id,
+      ),
+    );
+  }
+  await env.DB.batch(stmts);
+  for (const part of chunk(vids.map(manifestKey), 1000)) await env.BUCKET.delete(part);
+  await freeUnused(env, [...keys]);
+}
+
+// Delete an account and everything it owns.
+export async function deleteAccount(env: Bindings, userId: string) {
+  const projects = await env.DB.prepare("SELECT id, forked_from_version_id, fork_kind FROM projects WHERE owner_id = ?")
+    .bind(userId)
+    .all<Pick<ProjectRow, "id" | "forked_from_version_id" | "fork_kind">>();
+  for (const p of projects.results) await deleteProject(env, p);
+  // Uploads that never made it into a version.
+  const left = await env.DB.prepare("SELECT r2_key FROM blobs WHERE owner_id = ?").bind(userId).all<{ r2_key: string }>();
+  await freeUnused(env, left.results.map((b) => b.r2_key));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM comments WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM tokens WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM device_codes WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+}
